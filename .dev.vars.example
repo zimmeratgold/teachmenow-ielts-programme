@@ -1,0 +1,17 @@
+# Copy this file to .dev.vars for local Cloudflare Pages Functions development.
+# Never commit .dev.vars to GitHub!
+
+# Used to sign session cookies (generate a random 32+ char string)
+SESSION_SECRET=dev-session-secret-change-in-production-32chars
+
+# Used to sign outbound requests to teachmenow.ai AND verify inbound webhooks from teachmenow.ai
+TEACHMENOW_WEBHOOK_SECRET=dev-tmn-webhook-secret-change-in-production
+
+# Bearer API key issued by teachmenow.ai for live outbound calls (unused in sandbox mode)
+TEACHMENOW_API_KEY=
+
+# Optional: switch to "live" to send real HTTP requests to TEACHMENOW_API_BASE_URL
+TEACHMENOW_MODE=sandbox
+
+# Optional: fallback LLM provider if Workers AI binding is unavailable
+OPENAI_API_KEY=

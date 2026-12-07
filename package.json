@@ -1,0 +1,35 @@
+{
+  "name": "teachmenow-ielts-programme",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "tsx scripts/local-api-server.ts",
+    "dev:cf": "npm run build && npx wrangler pages dev dist --local --persist-to=.wrangler/state",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.functions.json --noEmit",
+    "db:migrate:local": "npx wrangler d1 migrations apply teachmenow-ielts-db --local",
+    "db:migrate:remote": "npx wrangler d1 migrations apply teachmenow-ielts-db --remote",
+    "test": "vitest run",
+    "deploy": "npm run build && npx wrangler pages deploy dist"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "hono": "^4.6.14",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241218.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}
