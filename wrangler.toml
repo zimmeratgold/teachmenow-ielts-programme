@@ -9,7 +9,7 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "teachmenow-ielts-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "191d1622-dbec-4b95-ad70-cc056587812b"
 migrations_dir = "migrations"
 
 # Cloudflare Workers AI for automatic conversation summarisation
