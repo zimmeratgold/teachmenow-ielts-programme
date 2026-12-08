@@ -12,6 +12,7 @@ export interface AiBinding {
 export interface Env {
   DB: D1Database;
   AI?: AiBinding;
+  ASSETS?: Fetcher;
   APP_NAME?: string;
   TEACHMENOW_PUBLIC_URL?: string;
   TEACHMENOW_MODE?: "sandbox" | "live";
