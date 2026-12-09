@@ -64,6 +64,10 @@ export const App: React.FC = () => {
     void bootstrap();
   }, [loadSession]);
 
+  useEffect(() => {
+    if (view !== "landing") window.scrollTo(0, 0);
+  }, [view]);
+
   async function handleDemoLogin(role: "admin" | "learner") {
     setBusy(true);
     try {
@@ -93,20 +97,19 @@ export const App: React.FC = () => {
             className="brand"
             onClick={(e) => {
               e.preventDefault();
+              window.scrollTo(0, 0);
               setView(user ? "portal" : "landing");
             }}
           >
-            <img src="/assets/logo.png" alt="IELTS With Us Logo" className="brand-logo" />
+            <img src="/assets/logo.png" alt="" className="brand-logo" />
             <span>IELTS With Us</span>
-            <span className="brand-badge">Powered by TeachMeNow</span>
           </a>
 
           {view === "landing" && (
             <div className="nav-links">
               <a href="#how-it-works">How it works</a>
-              <a href="#pathways">IELTS Pathways</a>
-              <a href="#about-research">With, Not For</a>
-              <a href="#integration">teachmenow.ai Sync</a>
+              <a href="#pathways">Courses</a>
+              <a href="#about-research">About</a>
             </div>
           )}
 
@@ -114,33 +117,22 @@ export const App: React.FC = () => {
             {user ? (
               <>
                 <span className="pill pill-teal">
-                  {user.fullName} · {user.role === "learner" ? "Learner" : "Coordinator"}
+                  {user.fullName} � {user.role === "learner" ? "Learner" : "Coordinator"}
                 </span>
                 <button className="btn btn-ghost btn-sm" onClick={handleLogout}>
                   <LogOut size={15} /> Sign out
                 </button>
               </>
-            ) : (
-              <>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setAuthTab("login");
-                    setView("auth");
-                  }}
-                >
-                  Sign in
-                </button>
-                <button
-                  className="btn btn-primary btn-sm"
-                  onClick={() => {
-                    setAuthTab("register");
-                    setView("auth");
-                  }}
-                >
-                  Register institution
-                </button>
-              </>
+            ) : view === "landing" && (
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setAuthTab("login");
+                  setView("auth");
+                }}
+              >
+                Sign in
+              </button>
             )}
           </div>
         </div>

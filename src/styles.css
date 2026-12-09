@@ -91,16 +91,6 @@ textarea {
   border-radius: 6px;
 }
 
-.brand-badge {
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary-dark);
-  border: 1px solid var(--primary-ring);
-}
-
 .nav-links {
   display: flex;
   align-items: center;
@@ -204,11 +194,8 @@ textarea {
   border-bottom: 1px solid var(--border);
 }
 
-.hero-grid {
-  display: grid;
-  grid-template-columns: 1.25fr 0.95fr;
-  gap: 2.5rem;
-  align-items: center;
+.programme-hero h1 {
+  max-width: 20ch;
 }
 
 .eyebrow {
@@ -246,38 +233,48 @@ textarea {
   align-items: center;
 }
 
-.hero-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  box-shadow: var(--shadow-md);
+.programme-home .btn-primary {
+  background: var(--primary-dark);
 }
 
-.hero-illustration {
-  width: 100%;
-  max-height: 13.5rem;
-  object-fit: contain;
-  margin: 0 auto 1rem;
-  display: block;
+.programme-home .btn-primary:hover:not(:disabled) {
+  background: #115e59;
 }
 
-.mini-sync-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
+.programme-home .section {
+  padding: 2.75rem 0;
+  scroll-margin-top: 3.75rem;
+}
+
+.programme-home .section-header {
+  margin-bottom: 1.25rem;
+}
+
+.programme-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.programme-details {
+  max-width: 44rem;
   margin-top: 0.75rem;
 }
 
-.mini-sync-item {
+.programme-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.programme-details p,
+.programme-details .cta-row {
+  margin-top: 0.75rem;
+}
+
+.programme-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.55rem 0.75rem;
-  background: var(--surface-subtle);
-  border-radius: var(--radius-sm);
-  font-size: 0.82rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
 }
 
 /* Sections & Cards */
@@ -865,7 +862,6 @@ tr:last-child td {
 }
 
 @media (max-width: 1060px) {
-  .hero-grid,
   .conv-grid,
   .conv-detail-grid {
     grid-template-columns: 1fr;
@@ -903,5 +899,8 @@ tr:last-child td {
   }
   .nav-links {
     display: none;
+  }
+  .programme-home .hero {
+    padding: 2.75rem 0;
   }
 }

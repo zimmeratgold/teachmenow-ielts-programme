@@ -108,16 +108,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           style={{ marginBottom: "0.75rem", paddingLeft: 0 }}
           onClick={onBackHome}
         >
-          <ArrowLeft size={15} /> Back to programme overview
+          <ArrowLeft size={15} /> Back to home
         </button>
 
         <h1 style={{ margin: "0 0 0.35rem", fontSize: "1.45rem" }}>
-          IELTS With Us — Partner &amp; Learner Portal
+          Welcome to IELTS With Us
         </h1>
         <p style={{ margin: "0 0 1.25rem", color: "var(--muted)", fontSize: "0.9rem" }}>
-          Part of the <em>&ldquo;With, Not For&rdquo;</em> charitable &amp; research
-          programme powered by TeachMeNow. Sign in, register a charitable partner,
-          or activate a learner invite code.
+          Sign in, register your organisation or use the invite code your organisation gave you.
         </p>
 
         <div className="tabs">
@@ -137,7 +135,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               setError(null);
             }}
           >
-            Register Institution
+            Register organisation
           </button>
           <button
             className={`tab-btn ${tab === "claim" ? "active" : ""}`}
@@ -146,7 +144,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               setError(null);
             }}
           >
-            Learner Invite
+            Use invite code
           </button>
         </div>
 
@@ -330,7 +328,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               marginBottom: "0.65rem",
             }}
           >
-            <Sparkles size={14} /> Instant Demo Access (E-TEACH · With, Not For Pilot)
+            <Sparkles size={14} /> Instant Demo Access (E-TEACH � With, Not For Pilot)
           </div>
           <div className="form-row">
             <button
