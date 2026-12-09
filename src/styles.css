@@ -194,6 +194,21 @@ textarea {
   border-bottom: 1px solid var(--border);
 }
 
+.programme-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.85rem;
+  margin: 0 0 0.85rem;
+  font-size: 0.95rem;
+}
+
+.programme-credit a {
+  color: var(--primary-dark);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .programme-hero h1 {
   max-width: 20ch;
 }

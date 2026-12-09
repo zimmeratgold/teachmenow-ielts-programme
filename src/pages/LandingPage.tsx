@@ -38,10 +38,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <main className="programme-home" id="top">
         <section className="hero">
           <div className="container programme-hero">
-            <h1>Prepare for IELTS with TeachMeNow</h1>
+            <p className="programme-credit">
+              <strong>Goldsmiths, University of London</strong>
+              <a href="https://www.gold.ac.uk/research/centres-units/migrant-futures-institute/">
+                Migrant Futures Institute
+              </a>
+            </p>
+            <h1>Prepare for IELTS Academic</h1>
             <p className="hero-lead">
-              IELTS With Us helps migrant and refugee learners build their English and
-              prepare for IELTS Academic, with online lessons and support from partner organisations.
+              IELTS With Us helps migrant and refugee learners build their English with
+              TeachMeNow lessons and support from partner organisations.
             </p>
             <div className="cta-row">
               <button className="btn btn-primary btn-lg" onClick={() => onNavigateAuth("claim")}>
@@ -102,9 +108,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="section-header">
               <h2 id="programme-about">About the programme</h2>
               <p>
-                IELTS With Us is part of the <em>With, Not For</em> research proposal from
-                E-TEACH, Goldsmiths, University of London, and TeachMeNow. The proposed 12-week
-                pilot combines online study, small-group tutoring and regular check-ins.
+                Goldsmiths, University of London, leads the <em>With, Not For</em> research
+                proposal with E-TEACH and TeachMeNow. The proposal names the Migrant Futures
+                Institute as the project’s academic home. The 12-week pilot would combine online
+                study, small-group tutoring and regular check-ins.
               </p>
             </div>
             <details className="card programme-details">
