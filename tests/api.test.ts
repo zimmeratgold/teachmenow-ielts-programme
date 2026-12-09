@@ -93,9 +93,29 @@ describe("TeachMeNow IELTS Programme API end-to-end", () => {
     expect(claimRes.status).toBe(201);
     const learnerCookie = extractCookie(claimRes);
 
-    // 4. Learner posts a spoken-transcript turn in their conversation
+    // 4. Learner starts a live AI Speaking Room and gets an automatic AI partner reply
+    const roomRes = await app.fetch(
+      new Request("http://localhost/api/conversations", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: learnerCookie,
+        },
+        body: JSON.stringify({
+          kind: "speaking_room",
+          title: "Speaking Part 3: AI & Universities",
+          topicTag: "T2 Technology",
+          ieltsPart: "Part 3 — Abstract Discussion",
+          promptText: "Do universities rely too heavily on digital tools?",
+        }),
+      }),
+      env
+    );
+    expect(roomRes.status).toBe(201);
+    const roomData = (await roomRes.json()) as { conversation: { id: string } };
+
     const msgRes = await app.fetch(
-      new Request(`http://localhost/api/conversations/${enrolData.mentorConversationId}/messages`, {
+      new Request(`http://localhost/api/conversations/${roomData.conversation.id}/messages`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -103,16 +123,23 @@ describe("TeachMeNow IELTS Programme API end-to-end", () => {
         },
         body: JSON.stringify({
           inputMode: "voice_transcript",
+          requestAiReply: true,
           body: "I practised Writing Task 2 opinion essays today. However, I still struggle to test how far a broad claim reaches and to use natural academic collocations under time pressure.",
         }),
       }),
       env
     );
     expect(msgRes.status).toBe(201);
+    const msgData = (await msgRes.json()) as {
+      message: { id: string };
+      aiMessage: { id: string; sender_role: string; body: string } | null;
+    };
+    expect(msgData.aiMessage?.sender_role).toBe("teachmenow_tutor");
+    expect(msgData.aiMessage?.body.length).toBeGreaterThan(20);
 
     // 5. Coordinator summarises the logged conversation and syncs summary outbound to teachmenow.ai
     const sumRes = await app.fetch(
-      new Request(`http://localhost/api/conversations/${enrolData.mentorConversationId}/summarise`, {
+      new Request(`http://localhost/api/conversations/${roomData.conversation.id}/summarise`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -131,7 +158,7 @@ describe("TeachMeNow IELTS Programme API end-to-end", () => {
 
     // 6. Export Markdown conversation report
     const exportRes = await app.fetch(
-      new Request(`http://localhost/api/conversations/${enrolData.mentorConversationId}/export?format=markdown`, {
+      new Request(`http://localhost/api/conversations/${roomData.conversation.id}/export?format=markdown`, {
         headers: { Cookie: adminCookie },
       }),
       env

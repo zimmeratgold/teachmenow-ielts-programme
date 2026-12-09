@@ -150,11 +150,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="icon-box amber">
                 <MessageSquareText size={20} />
               </div>
-              <h3>Logged Online Conversations</h3>
+              <h3>Live AI Speaking &amp; Mentor Chat</h3>
               <p>
-                Run coordinator mentor check-ins and IELTS Speaking / Task 2
-                discussion rooms with optional voice-to-text transcripts — every
-                turn permanently logged.
+                Learners practise spoken or written IELTS answers with a live AI
+                conversation partner, or message coordinators — every turn
+                permanently logged.
               </p>
             </div>
             <div className="card">

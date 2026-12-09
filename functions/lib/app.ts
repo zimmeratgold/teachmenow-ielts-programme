@@ -18,6 +18,10 @@ import {
   DEMO_LEARNER_EMAIL,
   ensureDemoData,
 } from "./seed";
+import {
+  generateConversationPartnerReply,
+  type PartnerTurn,
+} from "./conversationPartner";
 import { summariseConversation, type MessageForSummary } from "./summariser";
 import { processInboundWebhook, sendToTeachMeNow } from "./teachmenow";
 import type { Env, SessionPayload } from "./types";
@@ -970,6 +974,36 @@ export function createApiApp() {
           now
         )
         .run();
+    } else if (kind === "speaking_room") {
+      // Have the AI Speaking Partner greet and ask the opening question
+      const aiOpening = await generateConversationPartnerReply({
+        env: c.env,
+        title: body.title.trim(),
+        ieltsPart: (body.ieltsPart || "Speaking Workshop").trim(),
+        topicTag: (body.topicTag || "Speaking Practice").trim(),
+        promptText: (body.promptText || "").trim(),
+        learnerName: session.fullName,
+        history: [],
+      });
+      const aiNow = new Date().toISOString();
+      await c.env.DB.prepare(
+        `INSERT INTO conversation_messages (
+          id, conversation_id, sender_user_id, sender_name, sender_role, input_mode, body, word_count, created_at
+        ) VALUES (?, ?, NULL, 'TeachMeNow Speaking Partner (AI)', 'teachmenow_tutor', 'text', ?, ?, ?)`
+      )
+        .bind(
+          generateId("msg"),
+          convId,
+          aiOpening.replyText,
+          aiOpening.replyText.split(/\s+/).filter(Boolean).length,
+          aiNow
+        )
+        .run();
+      await c.env.DB.prepare(
+        "UPDATE conversations SET message_count = message_count + 1, last_message_at = ? WHERE id = ?"
+      )
+        .bind(aiNow, convId)
+        .run();
     }
 
     const created = await c.env.DB.prepare("SELECT * FROM conversations WHERE id = ?").bind(convId).first();
@@ -1023,6 +1057,72 @@ export function createApiApp() {
     });
   });
 
+  async function appendAiPartnerReply(
+    env: Env,
+    conv: Record<string, unknown>,
+    convId: string,
+    fallbackName: string
+  ) {
+    let learnerName = fallbackName;
+    let cefrLevel = "B1–B2";
+    let targetBand = "6.5–7.0";
+
+    if (conv.learner_id) {
+      const lrn = await env.DB.prepare(
+        "SELECT full_name, cefr_level, target_band FROM learners WHERE id = ?"
+      )
+        .bind(conv.learner_id)
+        .first<{ full_name: string; cefr_level: string; target_band: string }>();
+      if (lrn) {
+        learnerName = lrn.full_name;
+        cefrLevel = lrn.cefr_level;
+        targetBand = lrn.target_band;
+      }
+    }
+
+    const histRes = await env.DB.prepare(
+      "SELECT sender_name, sender_role, input_mode, body FROM conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC"
+    )
+      .bind(convId)
+      .all<PartnerTurn>();
+
+    const reply = await generateConversationPartnerReply({
+      env,
+      title: String(conv.title || "IELTS Speaking Practice"),
+      ieltsPart: String(conv.ielts_part || "Speaking Workshop"),
+      topicTag: String(conv.topic_tag || "Speaking Practice"),
+      promptText: String(conv.prompt_text || ""),
+      learnerName,
+      cefrLevel,
+      targetBand,
+      history: histRes.results || [],
+    });
+
+    const aiNow = new Date(Date.now() + 5).toISOString();
+    const aiMsgId = generateId("msg");
+    const aiWords = reply.replyText.split(/\s+/).filter(Boolean).length;
+
+    await env.DB.prepare(
+      `INSERT INTO conversation_messages (
+        id, conversation_id, sender_user_id, sender_name, sender_role, input_mode, body, word_count, created_at
+      ) VALUES (?, ?, NULL, 'TeachMeNow Speaking Partner (AI)', 'teachmenow_tutor', 'text', ?, ?, ?)`
+    )
+      .bind(aiMsgId, convId, reply.replyText, aiWords, aiNow)
+      .run();
+
+    await env.DB.prepare(
+      "UPDATE conversations SET message_count = message_count + 1, last_message_at = ? WHERE id = ?"
+    )
+      .bind(aiNow, convId)
+      .run();
+
+    const aiMessage = await env.DB.prepare("SELECT * FROM conversation_messages WHERE id = ?")
+      .bind(aiMsgId)
+      .first();
+
+    return { aiMessage, aiModelUsed: reply.modelUsed };
+  }
+
   app.post("/conversations/:id/messages", async (c) => {
     const session = requireSession(c);
     if (!session) return c.json({ error: "Unauthorized" }, 401);
@@ -1042,6 +1142,7 @@ export function createApiApp() {
     const body = (await c.req.json().catch(() => null)) as {
       body?: string;
       inputMode?: "text" | "voice_transcript";
+      requestAiReply?: boolean;
     } | null;
 
     if (!body?.body?.trim()) {
@@ -1072,7 +1173,40 @@ export function createApiApp() {
       .bind(msgId)
       .first();
 
-    return c.json({ ok: true, message: created }, 201);
+    const shouldReplyWithAi =
+      typeof body.requestAiReply === "boolean"
+        ? body.requestAiReply
+        : conv.kind === "speaking_room";
+
+    let aiMessage = null;
+    let aiModelUsed: string | null = null;
+    if (shouldReplyWithAi) {
+      const aiRes = await appendAiPartnerReply(c.env, conv, convId, session.fullName);
+      aiMessage = aiRes.aiMessage;
+      aiModelUsed = aiRes.aiModelUsed;
+    }
+
+    return c.json({ ok: true, message: created, aiMessage, aiModelUsed }, 201);
+  });
+
+  app.post("/conversations/:id/ai-reply", async (c) => {
+    const session = requireSession(c);
+    if (!session) return c.json({ error: "Unauthorized" }, 401);
+
+    const convId = c.req.param("id");
+    const conv = await c.env.DB.prepare(
+      "SELECT * FROM conversations WHERE id = ? AND institution_id = ?"
+    )
+      .bind(convId, session.institutionId)
+      .first<Record<string, unknown>>();
+
+    if (!conv) return c.json({ error: "Conversation not found." }, 404);
+    if (!isStaff(session) && conv.kind !== "speaking_room" && conv.learner_id !== session.learnerId) {
+      return c.json({ error: "Forbidden" }, 403);
+    }
+
+    const aiRes = await appendAiPartnerReply(c.env, conv, convId, session.fullName);
+    return c.json({ ok: true, ...aiRes }, 201);
   });
 
   app.post("/conversations/:id/summarise", async (c) => {
