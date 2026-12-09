@@ -333,6 +333,24 @@ export const ConversationsPanel: React.FC<ConversationsPanelProps> = ({
         </button>
       </div>
 
+      {/* Plain-English Transparency Notice ("With, Not For") */}
+      <div
+        className="alert"
+        style={{
+          marginBottom: "0.85rem",
+          background: "var(--surface)",
+          fontSize: "0.82rem",
+          color: "var(--muted)",
+        }}
+      >
+        <strong style={{ color: "var(--ink)" }}>Transparency notice (&ldquo;With, Not For&rdquo;):</strong>{" "}
+        Conversations here are logged and can be summarised by AI to support your
+        learning, help your charity coordinator, and inform the{" "}
+        <em>With, Not For: AI Supported IELTS Preparation with Migrant Learners</em>{" "}
+        research programme. You can read every summary and export your transcript at
+        any time.
+      </div>
+
       {/* Quick-launch AI Speaking Practice bar */}
       {speakingTemplates.length > 0 && (
         <div

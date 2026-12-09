@@ -112,11 +112,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         </button>
 
         <h1 style={{ margin: "0 0 0.35rem", fontSize: "1.45rem" }}>
-          TeachMeNow IELTS Programme Portal
+          IELTS With Us — Partner &amp; Learner Portal
         </h1>
         <p style={{ margin: "0 0 1.25rem", color: "var(--muted)", fontSize: "0.9rem" }}>
-          Sign in as an institutional coordinator or learner, register a new partner
-          institution, or activate an institutional invite code.
+          Part of the <em>&ldquo;With, Not For&rdquo;</em> charitable &amp; research
+          programme powered by TeachMeNow. Sign in, register a charitable partner,
+          or activate a learner invite code.
         </p>
 
         <div className="tabs">

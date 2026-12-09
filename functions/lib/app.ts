@@ -85,7 +85,7 @@ export function createApiApp() {
 
     return c.json({
       ok: dbOk,
-      appName: c.env.APP_NAME || "TeachMeNow IELTS Programme",
+      appName: c.env.APP_NAME || "IELTS With Us",
       teachmenowMode: c.env.TEACHMENOW_MODE === "live" ? "live" : "sandbox",
       teachmenowUrl: c.env.TEACHMENOW_PUBLIC_URL || "https://teachmenow.ai",
       workersAiBound: Boolean(c.env.AI),
@@ -558,7 +558,7 @@ export function createApiApp() {
       )
       .run();
 
-    const welcomeBody = `Welcome to the TeachMeNow IELTS Programme, ${input.fullName.trim()}! You have been enrolled on "${pathway.label}" targeting Band ${input.targetBand || "6.5"}. Use this thread for check-ins, Mock A/B reviews, and study questions.`;
+    const welcomeBody = `Welcome to IELTS With Us (powered by TeachMeNow), ${input.fullName.trim()}! You have been enrolled on "${pathway.label}" targeting Band ${input.targetBand || "6.5"}. Use this thread for check-ins, Mock A/B reviews, and study questions — all turns are logged transparently for your progress, your charity coordinator, and the "With, Not For" research programme.`;
     await env.DB.prepare(
       `INSERT INTO conversation_messages (
         id, conversation_id, sender_user_id, sender_name, sender_role, input_mode, body, word_count, created_at

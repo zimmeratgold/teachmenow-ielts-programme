@@ -21,7 +21,7 @@ migrations_dir = "migrations"
 binding = "AI"
 
 [vars]
-APP_NAME = "TeachMeNow IELTS Programme"
+APP_NAME = "IELTS With Us"
 TEACHMENOW_PUBLIC_URL = "https://teachmenow.ai"
 # Set TEACHMENOW_MODE = "live" once TEACHMENOW_API_BASE_URL and secrets are configured in Cloudflare
 TEACHMENOW_MODE = "sandbox"

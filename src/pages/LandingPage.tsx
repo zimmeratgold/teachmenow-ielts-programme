@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   FileText,
   GraduationCap,
+  HeartHandshake,
   MessageSquareText,
+  ShieldCheck,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -34,18 +36,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div>
             <div className="eyebrow">
               <Sparkles size={14} />
-              Charitable English-to-IELTS Programme · Powered by TeachMeNow
+              IELTS With Us · Part of the &ldquo;With, Not For&rdquo; Programme
             </div>
             <h1>
-              Widening access to one-to-one IELTS tutoring through charitable partners.
+              Preparing for IELTS together — with migrant learners, charities, and TeachMeNow.
             </h1>
             <p className="hero-lead">
-              Built initially for <strong>charitable institutions</strong>, refugee
-              and migrant support organisations, and community education trusts.
-              Enrol individual learners or cohorts into TeachMeNow&rsquo;s English
+              <strong>IELTS With Us</strong> is the portal for{" "}
+              <em>
+                &ldquo;With, Not For: AI Supported IELTS Preparation with Migrant
+                Learners&rdquo;
+              </em>{" "}
+              — a charitable and participatory research initiative. Partner
+              charities enrol individual learners into TeachMeNow&rsquo;s English
               Bridge and IELTS Academic courses, sync progress two-way with{" "}
-              <strong>teachmenow.ai</strong>, and run logged, AI-summarised online
-              conversations.
+              <strong>teachmenow.ai</strong>, and support live, logged, and
+              AI-summarised online conversations.
             </p>
             <div className="cta-row">
               <button
@@ -220,8 +226,76 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* About "With, Not For" Research & Transparency */}
+      <section className="section" id="about-research">
+        <div className="container">
+          <div className="section-header">
+            <h2>About &ldquo;With, Not For&rdquo; &amp; Conversation Transparency</h2>
+            <p>
+              <strong>IELTS With Us</strong> supports the charitable and
+              participatory research project{" "}
+              <em>
+                With, Not For: AI Supported IELTS Preparation with Migrant Learners
+              </em>
+              .
+            </p>
+          </div>
+
+          <div className="grid-2">
+            <div className="card">
+              <div className="icon-box">
+                <HeartHandshake size={20} />
+              </div>
+              <h3>Why &ldquo;With, Not For&rdquo;?</h3>
+              <p style={{ marginBottom: "0.75rem" }}>
+                Migrant learners preparing for IELTS for university study or
+                professional registration are active partners in this programme —
+                not passive recipients. Together with charitable organisations and{" "}
+                <strong>TeachMeNow</strong>, we are learning what actually helps
+                learners build real English confidence, where AI tutoring shines,
+                and where human mentors matter most.
+              </p>
+              <ul className="summary-list">
+                <li>Co-designed with partner charities and migrant learners</li>
+                <li>Focused on genuine English fluency and exam judgement</li>
+                <li>Low-bandwidth Text option alongside Animated video lessons</li>
+              </ul>
+            </div>
+
+            <div className="card">
+              <div className="icon-box amber">
+                <ShieldCheck size={20} />
+              </div>
+              <h3>Plain-English Notice on Logged Conversations</h3>
+              <p style={{ marginBottom: "0.75rem" }}>
+                Online speaking practice rooms and mentor check-in threads on{" "}
+                <strong>IELTS With Us</strong> are logged and summarised openly —
+                never silently.
+              </p>
+              <ul className="summary-list">
+                <li>
+                  <strong>What is recorded:</strong> Typed or voice-dictated
+                  messages in practice rooms and mentor threads, plus AI summaries
+                  and progress milestones synced with <code>teachmenow.ai</code>.
+                </li>
+                <li>
+                  <strong>Why:</strong> To help learners see their own progress,
+                  help charity coordinators provide practical support, and inform
+                  the <em>With, Not For</em> research project.
+                </li>
+                <li>
+                  <strong>Your visibility:</strong> Learners can read every summary
+                  created from their conversations and download their own
+                  transcripts at any time.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Two-way Architecture & Governance */}
-      <section className="section" id="integration">
+      <section className="section section-alt" id="integration">
         <div className="container">
           <div className="section-header">
             <h2>Transparent two-way communication &amp; conversation auditability</h2>
@@ -338,10 +412,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <img src="/assets/logo.png" alt="TeachMeNow" style={{ height: "1.5rem" }} />
+            <img src="/assets/logo.png" alt="IELTS With Us" style={{ height: "1.5rem" }} />
             <span>
-              <strong>TeachMeNow IELTS Institutional Programme</strong> · Hosted on
-              Cloudflare Pages &amp; D1
+              <strong>IELTS With Us</strong> · <em>With, Not For: AI Supported IELTS Preparation with Migrant Learners</em> · Powered by TeachMeNow
             </span>
           </div>
           <div style={{ display: "flex", gap: "1.25rem" }}>

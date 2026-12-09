@@ -96,15 +96,16 @@ export const App: React.FC = () => {
               setView(user ? "portal" : "landing");
             }}
           >
-            <img src="/assets/logo.png" alt="TeachMeNow Logo" className="brand-logo" />
-            <span>TeachMeNow</span>
-            <span className="brand-badge">IELTS Programme</span>
+            <img src="/assets/logo.png" alt="IELTS With Us Logo" className="brand-logo" />
+            <span>IELTS With Us</span>
+            <span className="brand-badge">Powered by TeachMeNow</span>
           </a>
 
           {view === "landing" && (
             <div className="nav-links">
               <a href="#how-it-works">How it works</a>
               <a href="#pathways">IELTS Pathways</a>
+              <a href="#about-research">With, Not For</a>
               <a href="#integration">teachmenow.ai Sync</a>
             </div>
           )}
@@ -147,7 +148,7 @@ export const App: React.FC = () => {
 
       {loading ? (
         <div style={{ padding: "4rem 1.25rem", textAlign: "center", color: "var(--muted)" }}>
-          Loading TeachMeNow IELTS Programme...
+          Loading IELTS With Us...
         </div>
       ) : view === "portal" && user ? (
         <PortalPage
