@@ -108,10 +108,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="section-header">
               <h2 id="programme-about">About the programme</h2>
               <p>
-                Goldsmiths, University of London, leads the <em>With, Not For</em> research
-                proposal with E-TEACH and TeachMeNow. The proposal names the Migrant Futures
-                Institute as the project’s academic home. The 12-week pilot would combine online
-                study, small-group tutoring and regular check-ins.
+                This is a project led by the Migrant Futures Institute at Goldsmiths,
+                University of London, with support from E-TEACH and TeachMeNow.
               </p>
             </div>
             <details className="card programme-details">
