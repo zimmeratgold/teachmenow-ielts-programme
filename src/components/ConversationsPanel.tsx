@@ -343,12 +343,16 @@ export const ConversationsPanel: React.FC<ConversationsPanelProps> = ({
           color: "var(--muted)",
         }}
       >
-        <strong style={{ color: "var(--ink)" }}>Transparency notice (&ldquo;With, Not For&rdquo;):</strong>{" "}
-        Conversations here are logged and can be summarised by AI to support your
-        learning, help your charity coordinator, and inform the{" "}
-        <em>With, Not For: AI Supported IELTS Preparation with Migrant Learners</em>{" "}
-        research programme. You can read every summary and export your transcript at
-        any time.
+        <strong style={{ color: "var(--ink)" }}>
+          Ethics &amp; Transparency (&ldquo;With, Not For&rdquo;):
+        </strong>{" "}
+        Conversations, pastoral check-ins, and learner diary reflections (in any
+        language) are logged and can be summarised by AI to support your IELTS
+        progress, your tutor/charity coordinator, and the{" "}
+        <em>With, Not For</em> pilot (E-TEACH, Goldsmiths &amp; TeachMeNow). You
+        retain ownership of your diary content, can read or export transcripts
+        anytime, and participation is never linked to immigration or benefits
+        decisions.
       </div>
 
       {/* Quick-launch AI Speaking Practice bar */}
@@ -408,8 +412,8 @@ export const ConversationsPanel: React.FC<ConversationsPanelProps> = ({
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem", marginBottom: "1rem" }}>
         {[
           { id: "all", label: "All Conversations" },
-          { id: "speaking_room", label: "AI Speaking Practice" },
-          { id: "mentor_thread", label: "Mentor Check-ins (Human)" },
+          { id: "speaking_room", label: "AI Speaking & Co-Design" },
+          { id: "mentor_thread", label: "Pastoral Check-ins & Tutors" },
           { id: "tutor_sync", label: "Synced from teachmenow.ai" },
         ].map((f) => (
           <button

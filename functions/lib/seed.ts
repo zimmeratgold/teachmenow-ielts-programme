@@ -14,25 +14,28 @@ export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
     .first<{ id: string; name: string }>();
 
   if (existing) {
-    if (existing.name === "Thames Valley International College") {
+    if (
+      existing.name === "Thames Valley International College" ||
+      existing.name === "Bridgeway Educational Trust"
+    ) {
       const now = new Date().toISOString();
       await env.DB.prepare(
         "UPDATE institutions SET name = ?, org_type = ?, updated_at = ? WHERE id = ?"
       )
         .bind(
-          "Bridgeway Educational Trust",
-          "Registered Charity / Widening Access",
+          "E-TEACH (With, Not For Pilot)",
+          "Educational Charity · e-teach.uk & Goldsmiths",
           now,
           DEMO_INSTITUTION_ID
         )
         .run();
       await env.DB.prepare(
-        "UPDATE learners SET cohort = 'Refugee & Widening Access Autumn 2026' WHERE institution_id = ? AND cohort = 'Pre-Sessional Autumn 2026'"
+        "UPDATE learners SET cohort = 'Migrant Futures Pilot — Group A' WHERE institution_id = ? AND cohort IN ('Pre-Sessional Autumn 2026', 'Refugee & Widening Access Autumn 2026')"
       )
         .bind(DEMO_INSTITUTION_ID)
         .run();
       await env.DB.prepare(
-        "UPDATE learners SET cohort = 'Refugee Healthcare IELTS Cohort' WHERE institution_id = ? AND cohort = 'Nursing IELTS Cohort'"
+        "UPDATE learners SET cohort = 'Migrant Futures Pilot — Group B' WHERE institution_id = ? AND cohort IN ('Nursing IELTS Cohort', 'Refugee Healthcare IELTS Cohort')"
       )
         .bind(DEMO_INSTITUTION_ID)
         .run();
@@ -53,14 +56,14 @@ export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
   )
     .bind(
       DEMO_INSTITUTION_ID,
-      "Bridgeway Educational Trust",
-      "bridgeway-educational-trust",
-      "Registered Charity / Widening Access",
+      "E-TEACH (With, Not For Pilot)",
+      "e-teach-with-not-for-pilot",
+      "Educational Charity · e-teach.uk & Goldsmiths",
       "United Kingdom",
       DEMO_ADMIN_EMAIL,
-      150,
-      "INST-BRIDGE",
-      "tmn_org_bridgeway_01",
+      25,
+      "INST-ETEACH",
+      "tmn_org_eteach_01",
       "synced",
       earlier1,
       now

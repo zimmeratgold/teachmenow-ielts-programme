@@ -36,22 +36,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div>
             <div className="eyebrow">
               <Sparkles size={14} />
-              IELTS With Us · Part of the &ldquo;With, Not For&rdquo; Programme
+              IELTS With Us · E-TEACH, Goldsmiths &amp; TeachMeNow
             </div>
             <h1>
               Preparing for IELTS together — with migrant learners, charities, and TeachMeNow.
             </h1>
             <p className="hero-lead">
-              <strong>IELTS With Us</strong> is the portal for{" "}
+              <strong>IELTS With Us</strong> is the programme hub for{" "}
               <em>
-                &ldquo;With, Not For: AI Supported IELTS Preparation with Migrant
+                &ldquo;With, Not For: AI-Supported IELTS Preparation with Migrant
                 Learners&rdquo;
               </em>{" "}
-              — a charitable and participatory research initiative. Partner
-              charities enrol individual learners into TeachMeNow&rsquo;s English
-              Bridge and IELTS Academic courses, sync progress two-way with{" "}
-              <strong>teachmenow.ai</strong>, and support live, logged, and
-              AI-summarised online conversations.
+              — a charitable and participatory research partnership between{" "}
+              <strong>E-TEACH</strong> (<code>e-teach.uk</code>),{" "}
+              <strong>Goldsmiths, University of London</strong>, and{" "}
+              <strong>TeachMeNow.ai</strong>. Partner charities enrol learners into
+              self-paced Socratic AI tutoring alongside weekly human small-group
+              sessions, bi-weekly pastoral check-ins, and logged, summarised
+              conversations.
             </p>
             <div className="cta-row">
               <button
@@ -230,14 +232,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="section" id="about-research">
         <div className="container">
           <div className="section-header">
-            <h2>About &ldquo;With, Not For&rdquo; &amp; Conversation Transparency</h2>
+            <h2>About &ldquo;With, Not For&rdquo;: Blended Support &amp; Learner Agency</h2>
             <p>
-              <strong>IELTS With Us</strong> supports the charitable and
-              participatory research project{" "}
-              <em>
-                With, Not For: AI Supported IELTS Preparation with Migrant Learners
-              </em>
-              .
+              <strong>IELTS With Us</strong> brings together charitable partners,{" "}
+              <strong>E-TEACH</strong> (<a href="https://e-teach.uk" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>e-teach.uk</a>),{" "}
+              <strong>Goldsmiths, University of London</strong>,{" "}
+              <strong>TeachMeNow.ai</strong>, and migrant learners as co-designers
+              and co-analysts.
             </p>
           </div>
 
@@ -246,19 +247,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="icon-box">
                 <HeartHandshake size={20} />
               </div>
-              <h3>Why &ldquo;With, Not For&rdquo;?</h3>
+              <h3>The 12-Week Blended Pilot Model</h3>
               <p style={{ marginBottom: "0.75rem" }}>
-                Migrant learners preparing for IELTS for university study or
-                professional registration are active partners in this programme —
-                not passive recipients. Together with charitable organisations and{" "}
-                <strong>TeachMeNow</strong>, we are learning what actually helps
-                learners build real English confidence, where AI tutoring shines,
-                and where human mentors matter most.
+                Built for learners working irregular hours or caring for family —
+                reframing IELTS certification as a practice of care rather than
+                gatekeeping.
               </p>
               <ul className="summary-list">
-                <li>Co-designed with partner charities and migrant learners</li>
-                <li>Focused on genuine English fluency and exam judgement</li>
-                <li>Low-bandwidth Text option alongside Animated video lessons</li>
+                <li>
+                  <strong>Self-paced AI tutoring:</strong> Free access to
+                  TeachMeNow&rsquo;s Socratic IELTS courses via{" "}
+                  <code>teachmenow.ai</code>.
+                </li>
+                <li>
+                  <strong>Human tutoring &amp; pastoral care:</strong> Weekly
+                  90-minute small-group sessions (4–5 learners) with paid
+                  Goldsmiths student tutors plus bi-weekly pastoral check-ins.
+                </li>
+                <li>
+                  <strong>Co-design &amp; learner diaries:</strong> Learners rank
+                  IELTS topics, flag culturally unfamiliar content, and keep
+                  diaries in any language.
+                </li>
+                <li>
+                  <strong>Test-fee support:</strong> Charitable support from{" "}
+                  <strong>E-TEACH</strong> toward IELTS test-sitting fees for
+                  pilot participants ready by year-end.
+                </li>
               </ul>
             </div>
 
@@ -266,27 +281,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="icon-box amber">
                 <ShieldCheck size={20} />
               </div>
-              <h3>Plain-English Notice on Logged Conversations</h3>
+              <h3>Ethics, Ownership &amp; Logged Conversations</h3>
               <p style={{ marginBottom: "0.75rem" }}>
-                Online speaking practice rooms and mentor check-in threads on{" "}
-                <strong>IELTS With Us</strong> are logged and summarised openly —
-                never silently.
+                Online speaking practice rooms, pastoral check-ins, and learner
+                diary entries on <strong>IELTS With Us</strong> are logged and
+                summarised transparently — with learner agency at the centre.
               </p>
               <ul className="summary-list">
                 <li>
-                  <strong>What is recorded:</strong> Typed or voice-dictated
-                  messages in practice rooms and mentor threads, plus AI summaries
-                  and progress milestones synced with <code>teachmenow.ai</code>.
+                  <strong>Layered, revocable consent:</strong> Plain-English
+                  consent (translated where needed); learners retain ownership of
+                  their diary content and can read or export transcripts anytime.
                 </li>
                 <li>
-                  <strong>Why:</strong> To help learners see their own progress,
-                  help charity coordinators provide practical support, and inform
-                  the <em>With, Not For</em> research project.
+                  <strong>Dignity &amp; privacy:</strong> Public research outputs
+                  use pseudonyms unless explicit consent is given, and the{" "}
+                  <strong>Learner Advisory Group</strong> holds veto power over
+                  curricular and public dissemination decisions.
                 </li>
                 <li>
-                  <strong>Your visibility:</strong> Learners can read every summary
-                  created from their conversations and download their own
-                  transcripts at any time.
+                  <strong>No gatekeeping:</strong> Participation is never
+                  contingent on, or conflated with, any immigration or benefits
+                  decision.
                 </li>
               </ul>
             </div>
@@ -376,8 +392,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </h3>
                 <p style={{ margin: 0, fontSize: "0.9rem" }}>
                   Create your charitable organisation workspace in under a minute,
-                  or explore the seeded <strong>Bridgeway Educational Trust</strong>{" "}
-                  charity demo.
+                  or explore the seeded <strong>E-TEACH &amp; Migrant Futures Pilot</strong>{" "}
+                  demo.
                 </p>
               </div>
             </div>
@@ -417,7 +433,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <strong>IELTS With Us</strong> · <em>With, Not For: AI Supported IELTS Preparation with Migrant Learners</em> · Powered by TeachMeNow
             </span>
           </div>
-          <div style={{ display: "flex", gap: "1.25rem" }}>
+          <div style={{ display: "flex", gap: "1.25rem", alignItems: "center" }}>
+            <a href="https://e-teach.uk" target="_blank" rel="noreferrer">
+              e-teach.uk ↗
+            </a>
             <a href="https://teachmenow.ai" target="_blank" rel="noreferrer">
               teachmenow.ai ↗
             </a>

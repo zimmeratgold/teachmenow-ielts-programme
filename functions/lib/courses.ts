@@ -145,4 +145,11 @@ export const SPEAKING_ROOM_TEMPLATES = [
     promptText:
       "Some people argue governments should prioritise affordable public transport over subsidising electric cars. Discuss both views and test how far your main claim reaches.",
   },
+  {
+    title: "Co-Design & Learner Diary: What Helped or Felt Unfamiliar?",
+    topicTag: "With, Not For Co-Design",
+    ieltsPart: "Learner Diary & Co-Design",
+    promptText:
+      "Write or speak in English or any language you prefer: Which IELTS topic or AI tutor prompt helped you most this week, what felt culturally unfamiliar or frustrating, and what topic would you like to add or replace?",
+  },
 ];

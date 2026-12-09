@@ -330,7 +330,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               marginBottom: "0.65rem",
             }}
           >
-            <Sparkles size={14} /> Instant Demo Access (Bridgeway Educational Trust — Charity Partner)
+            <Sparkles size={14} /> Instant Demo Access (E-TEACH · With, Not For Pilot)
           </div>
           <div className="form-row">
             <button
