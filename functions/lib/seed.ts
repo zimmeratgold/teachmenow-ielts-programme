@@ -9,11 +9,34 @@ export const DEMO_LEARNER_EMAIL = "amina.hassan@thamescollege.edu.uk";
 export const DEMO_LEARNER_PASSWORD = "DemoPassword2026!";
 
 export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
-  const existing = await env.DB.prepare("SELECT id FROM institutions WHERE id = ?")
+  const existing = await env.DB.prepare("SELECT id, name FROM institutions WHERE id = ?")
     .bind(DEMO_INSTITUTION_ID)
-    .first<{ id: string }>();
+    .first<{ id: string; name: string }>();
 
   if (existing) {
+    if (existing.name === "Thames Valley International College") {
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        "UPDATE institutions SET name = ?, org_type = ?, updated_at = ? WHERE id = ?"
+      )
+        .bind(
+          "Bridgeway Educational Trust",
+          "Registered Charity / Widening Access",
+          now,
+          DEMO_INSTITUTION_ID
+        )
+        .run();
+      await env.DB.prepare(
+        "UPDATE learners SET cohort = 'Refugee & Widening Access Autumn 2026' WHERE institution_id = ? AND cohort = 'Pre-Sessional Autumn 2026'"
+      )
+        .bind(DEMO_INSTITUTION_ID)
+        .run();
+      await env.DB.prepare(
+        "UPDATE learners SET cohort = 'Refugee Healthcare IELTS Cohort' WHERE institution_id = ? AND cohort = 'Nursing IELTS Cohort'"
+      )
+        .bind(DEMO_INSTITUTION_ID)
+        .run();
+    }
     return { seeded: false };
   }
 
@@ -30,14 +53,14 @@ export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
   )
     .bind(
       DEMO_INSTITUTION_ID,
-      "Thames Valley International College",
-      "thames-valley-international-college",
-      "University Pathway College",
+      "Bridgeway Educational Trust",
+      "bridgeway-educational-trust",
+      "Registered Charity / Widening Access",
       "United Kingdom",
       DEMO_ADMIN_EMAIL,
       150,
-      "INST-THAMES",
-      "tmn_org_thames_01",
+      "INST-BRIDGE",
+      "tmn_org_bridgeway_01",
       "synced",
       earlier1,
       now
@@ -84,7 +107,7 @@ export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
       fullName: "Amina Hassan",
       email: DEMO_LEARNER_EMAIL,
       studentRef: "TVIC-2026-014",
-      cohort: "Pre-Sessional Autumn 2026",
+      cohort: "Refugee & Widening Access Autumn 2026",
       cefr: "B2",
       targetBand: "7.0",
       pathway: "academic_animation" as const,
@@ -120,7 +143,7 @@ export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
       fullName: "Kenji Takahashi",
       email: "kenji.takahashi@thamescollege.edu.uk",
       studentRef: "TVIC-2026-021",
-      cohort: "Pre-Sessional Autumn 2026",
+      cohort: "Refugee & Widening Access Autumn 2026",
       cefr: "B1",
       targetBand: "6.5",
       pathway: "bridge_to_academic" as const,
@@ -148,7 +171,7 @@ export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
       fullName: "Sofia Morales",
       email: "sofia.morales@thamescollege.edu.uk",
       studentRef: "TVIC-2026-037",
-      cohort: "Nursing IELTS Cohort",
+      cohort: "Refugee Healthcare IELTS Cohort",
       cefr: "B2",
       targetBand: "7.0",
       pathway: "academic_text" as const,
@@ -176,7 +199,7 @@ export async function ensureDemoData(env: Env): Promise<{ seeded: boolean }> {
       fullName: "David Okafor",
       email: "david.okafor@thamescollege.edu.uk",
       studentRef: "TVIC-2026-042",
-      cohort: "Pre-Sessional Autumn 2026",
+      cohort: "Refugee & Widening Access Autumn 2026",
       cefr: "B1+",
       targetBand: "6.5",
       pathway: "academic_animation" as const,

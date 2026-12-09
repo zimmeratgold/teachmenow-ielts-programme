@@ -146,7 +146,7 @@ export function createApiApp() {
         institutionId,
         body.institutionName.trim(),
         slug,
-        (body.orgType || "University / College").trim(),
+        (body.orgType || "Registered Charity / Educational Trust").trim(),
         (body.country || "United Kingdom").trim(),
         email,
         seatLimit,
@@ -172,7 +172,7 @@ export function createApiApp() {
       payload: {
         institutionId,
         name: body.institutionName.trim(),
-        orgType: body.orgType || "University / College",
+        orgType: body.orgType || "Registered Charity / Educational Trust",
         country: body.country || "United Kingdom",
         contactEmail: email,
         seatLimit,

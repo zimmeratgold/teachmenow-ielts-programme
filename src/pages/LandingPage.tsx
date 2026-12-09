@@ -34,24 +34,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div>
             <div className="eyebrow">
               <Sparkles size={14} />
-              Institutional English-to-IELTS Programme · Powered by TeachMeNow
+              Charitable English-to-IELTS Programme · Powered by TeachMeNow
             </div>
             <h1>
-              Scale one-to-one IELTS tutoring across your entire institution.
+              Widening access to one-to-one IELTS tutoring through charitable partners.
             </h1>
             <p className="hero-lead">
-              Enrol individual learners or full cohorts into TeachMeNow&rsquo;s
-              structured English Bridge and IELTS Academic courses. Sync enrolments
-              and progress both ways with <strong>teachmenow.ai</strong>, and run
-              logged, AI-summarised online conversations for speaking practice and
-              mentor support.
+              Built initially for <strong>charitable institutions</strong>, refugee
+              and migrant support organisations, and community education trusts.
+              Enrol individual learners or cohorts into TeachMeNow&rsquo;s English
+              Bridge and IELTS Academic courses, sync progress two-way with{" "}
+              <strong>teachmenow.ai</strong>, and run logged, AI-summarised online
+              conversations.
             </p>
             <div className="cta-row">
               <button
                 className="btn btn-primary btn-lg"
                 onClick={() => onNavigateAuth("register")}
               >
-                Register your institution
+                Register your organisation
                 <ArrowRight size={17} />
               </button>
               <button
@@ -118,10 +119,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="section" id="how-it-works">
         <div className="container">
           <div className="section-header">
-            <h2>Built for universities, colleges, language schools &amp; employers</h2>
+            <h2>Built for charitable institutions, NGOs &amp; widening-access partners</h2>
             <p>
-              Everything needed to manage institutional IELTS preparation without
-              losing human oversight or student privacy.
+              Designed for charities supporting refugees, migrants, healthcare
+              candidates, and first-generation university applicants — giving
+              volunteer mentors and coordinators clear oversight without losing
+              student privacy.
             </p>
           </div>
           <div className="grid-4">
@@ -129,10 +132,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="icon-box">
                 <Building2 size={20} />
               </div>
-              <h3>Institution Sign-up</h3>
+              <h3>Charity &amp; Partner Sign-up</h3>
               <p>
-                Register your organisation, assign cohorts and target bands, and
-                enrol learners individually or via CSV upload in seconds.
+                Register your charitable organisation, assign cohorts and target
+                IELTS bands, and enrol supported individuals one-by-one or via CSV
+                upload in seconds.
               </p>
             </div>
             <div className="card">
@@ -294,11 +298,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <GraduationCap size={28} color="var(--primary-dark)" />
               <div>
                 <h3 style={{ margin: 0, color: "var(--primary-dark)" }}>
-                  Ready to launch an institutional IELTS cohort?
+                  Ready to launch an IELTS cohort for the learners you support?
                 </h3>
                 <p style={{ margin: 0, fontSize: "0.9rem" }}>
-                  Create your institution workspace in under a minute, or explore the
-                  seeded Thames Valley International College demo.
+                  Create your charitable organisation workspace in under a minute,
+                  or explore the seeded <strong>Bridgeway Educational Trust</strong>{" "}
+                  charity demo.
                 </p>
               </div>
             </div>

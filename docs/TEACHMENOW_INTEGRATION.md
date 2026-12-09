@@ -27,8 +27,8 @@ Registers or updates a partner institution.
 ```json
 {
   "institutionId": "inst_abc123",
-  "name": "Thames Valley International College",
-  "orgType": "University / Pathway College",
+  "name": "Bridgeway Educational Trust",
+  "orgType": "Registered Charity / Widening Access",
   "country": "United Kingdom",
   "contactEmail": "coordinator@thamescollege.edu.uk",
   "seatLimit": 150,

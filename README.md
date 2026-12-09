@@ -4,7 +4,7 @@ A full-stack **Cloudflare Pages + Pages Functions + D1 (SQLite) + Workers AI** w
 
 ## Key Features
 
-- **Institutional Registration & Learner Sign-Up**: Universities, pathway colleges, language schools, and employers register an organisation and enrol individual learners one-by-one or via bulk CSV import, with learner invite codes (`LRN-XXXXXX`) and cohort tracking across:
+- **Charitable & Institutional Registration & Learner Sign-Up**: Charitable institutions, refugee/migrant support trusts, NGOs, and educational partners register an organisation and enrol individual learners one-by-one or via bulk CSV import, with learner invite codes (`LRN-XXXXXX`) and cohort tracking across:
   - *English Bridge to IELTS: Skills Starter* (A2–early B1)
   - *IELTS Academic (Animation)* & *IELTS Academic (Text)* (B1+–B2 → Band 6.0–7.5)
   - *IELTS Academic Tests* (Mock A diagnostic & Mock B post-practice)

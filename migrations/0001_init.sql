@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS institutions (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
-  org_type TEXT NOT NULL DEFAULT 'university',
+  org_type TEXT NOT NULL DEFAULT 'Registered Charity / Educational Trust',
   country TEXT NOT NULL DEFAULT 'United Kingdom',
   contact_email TEXT NOT NULL,
   seat_limit INTEGER NOT NULL DEFAULT 100,

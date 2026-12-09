@@ -25,7 +25,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   // Register institution state
   const [instName, setInstName] = useState("");
-  const [orgType, setOrgType] = useState("University / Pathway College");
+  const [orgType, setOrgType] = useState("Registered Charity / Educational Trust");
   const [country, setCountry] = useState("United Kingdom");
   const [seatLimit, setSeatLimit] = useState(100);
   const [adminName, setAdminName] = useState("");
@@ -187,11 +187,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         {tab === "register" && (
           <form className="form-stack" onSubmit={handleRegister}>
             <div className="field">
-              <label>Institution / Organisation Name</label>
+              <label>Charitable Institution / Partner Name</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Midlands International Language Centre"
+                placeholder="e.g. Bridgeway Refugee &amp; Migrant Education Trust"
                 value={instName}
                 onChange={(e) => setInstName(e.target.value)}
               />
@@ -200,11 +200,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <div className="field">
                 <label>Organisation Type</label>
                 <select value={orgType} onChange={(e) => setOrgType(e.target.value)}>
+                  <option>Registered Charity / Educational Trust</option>
+                  <option>Refugee / Migrant Support Charity</option>
+                  <option>NGO / Community Education Programme</option>
                   <option>University / Pathway College</option>
-                  <option>Language School</option>
-                  <option>Secondary / Sixth Form</option>
-                  <option>Healthcare / Employer</option>
-                  <option>NGO / Community Programme</option>
+                  <option>Language School / Other Partner</option>
                 </select>
               </div>
               <div className="field">
@@ -329,7 +329,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               marginBottom: "0.65rem",
             }}
           >
-            <Sparkles size={14} /> Instant Demo Access (Thames Valley International College)
+            <Sparkles size={14} /> Instant Demo Access (Bridgeway Educational Trust — Charity Partner)
           </div>
           <div className="form-row">
             <button
