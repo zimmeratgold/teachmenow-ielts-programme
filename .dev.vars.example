@@ -7,7 +7,8 @@ SESSION_SECRET=dev-session-secret-change-in-production-32chars
 # Used to sign outbound requests to teachmenow.ai AND verify inbound webhooks from teachmenow.ai
 TEACHMENOW_WEBHOOK_SECRET=dev-tmn-webhook-secret-change-in-production
 
-# Bearer API key issued by teachmenow.ai for live outbound calls (unused in sandbox mode)
+# Admin API key from teachmenow.ai (signed-in admin → API key). Sent as X-API-Key.
+# Required when TEACHMENOW_MODE=live. Do not put a real key in git.
 TEACHMENOW_API_KEY=
 
 # Optional: switch to "live" to send real HTTP requests to TEACHMENOW_API_BASE_URL

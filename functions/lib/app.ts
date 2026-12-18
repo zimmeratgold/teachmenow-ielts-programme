@@ -23,7 +23,7 @@ import {
   type PartnerTurn,
 } from "./conversationPartner";
 import { summariseConversation, type MessageForSummary } from "./summariser";
-import { processInboundWebhook, sendToTeachMeNow } from "./teachmenow";
+import { IELTS_DASHBOARD_URL, processInboundWebhook, resolveTeachMeNowApiBase, sendToTeachMeNow } from "./teachmenow";
 import type { Env, SessionPayload } from "./types";
 
 const SESSION_COOKIE = "tmn_ielts_session";
@@ -187,7 +187,9 @@ export function createApiApp() {
     const tmnOrgId =
       typeof syncRes.response.teachmenowOrgId === "string"
         ? syncRes.response.teachmenowOrgId
-        : `tmn_org_${institutionId.slice(-8)}`;
+        : syncRes.status === "failed"
+          ? null
+          : `tmn_org_${institutionId.slice(-8)}`;
 
     await c.env.DB.prepare(
       "UPDATE institutions SET teachmenow_org_id = ?, sync_status = ?, updated_at = ? WHERE id = ?"
@@ -569,6 +571,11 @@ export function createApiApp() {
 
     let syncResult = null;
     if (input.autoSync !== false) {
+      const institution = await env.DB.prepare(
+        "SELECT teachmenow_org_id FROM institutions WHERE id = ?"
+      )
+        .bind(institutionId)
+        .first<{ teachmenow_org_id: string | null }>();
       syncResult = await sendToTeachMeNow({
         env,
         institutionId,
@@ -577,6 +584,7 @@ export function createApiApp() {
         endpoint: "/enrolments",
         payload: {
           institutionId,
+          teachmenowOrgId: institution?.teachmenow_org_id || "",
           learnerId,
           fullName: input.fullName.trim(),
           email: cleanEmail,
@@ -596,11 +604,19 @@ export function createApiApp() {
       });
 
       if (syncResult.status !== "failed") {
-        const tmnUserId = String(syncResult.response.teachmenowUserId || `tmn_u_${learnerId.slice(-8)}`);
-        const tmnEnrolId = String(syncResult.response.teachmenowEnrolmentId || `tmn_enr_${learnerId.slice(-8)}`);
+        const tmnUserId = syncResult.response.teachmenowUserId
+          ? String(syncResult.response.teachmenowUserId)
+          : syncResult.mode === "sandbox"
+            ? `tmn_u_${learnerId.slice(-8)}`
+            : null;
+        const tmnEnrolId = syncResult.response.teachmenowEnrolmentId
+          ? String(syncResult.response.teachmenowEnrolmentId)
+          : syncResult.mode === "sandbox"
+            ? `tmn_enr_${learnerId.slice(-8)}`
+            : null;
         await env.DB.prepare(
           `UPDATE learners
-           SET status = 'active', teachmenow_user_id = ?, teachmenow_enrolment_id = ?, last_synced_at = ?, updated_at = ?
+           SET status = 'active', teachmenow_user_id = COALESCE(?, teachmenow_user_id), teachmenow_enrolment_id = COALESCE(?, teachmenow_enrolment_id), last_synced_at = ?, updated_at = ?
            WHERE id = ?`
         )
           .bind(tmnUserId, tmnEnrolId, now, now, learnerId)
@@ -723,6 +739,11 @@ export function createApiApp() {
     if (!learner) return c.json({ error: "Learner not found." }, 404);
 
     const now = new Date().toISOString();
+    const institution = await c.env.DB.prepare(
+      "SELECT teachmenow_org_id FROM institutions WHERE id = ?"
+    )
+      .bind(session.institutionId)
+      .first<{ teachmenow_org_id: string | null }>();
     const syncResult = await sendToTeachMeNow({
       env: c.env,
       institutionId: session.institutionId,
@@ -731,6 +752,7 @@ export function createApiApp() {
       endpoint: "/enrolments",
       payload: {
         institutionId: session.institutionId,
+        teachmenowOrgId: institution?.teachmenow_org_id || "",
         learnerId,
         fullName: learner.full_name,
         email: learner.email,
@@ -747,15 +769,23 @@ export function createApiApp() {
     });
 
     if (syncResult.status !== "failed") {
-      const tmnUserId = String(
-        syncResult.response.teachmenowUserId || learner.teachmenow_user_id || `tmn_u_${learnerId.slice(-8)}`
-      );
-      const tmnEnrolId = String(
-        syncResult.response.teachmenowEnrolmentId || learner.teachmenow_enrolment_id || `tmn_enr_${learnerId.slice(-8)}`
-      );
+      const tmnUserId = syncResult.response.teachmenowUserId
+        ? String(syncResult.response.teachmenowUserId)
+        : syncResult.mode === "sandbox"
+          ? String(learner.teachmenow_user_id || `tmn_u_${learnerId.slice(-8)}`)
+          : null;
+      const tmnEnrolId = syncResult.response.teachmenowEnrolmentId
+        ? String(syncResult.response.teachmenowEnrolmentId)
+        : syncResult.mode === "sandbox"
+          ? String(learner.teachmenow_enrolment_id || `tmn_enr_${learnerId.slice(-8)}`)
+          : null;
       await c.env.DB.prepare(
         `UPDATE learners
-         SET status = 'active', teachmenow_user_id = ?, teachmenow_enrolment_id = ?, last_synced_at = ?, updated_at = ?
+         SET status = 'active',
+             teachmenow_user_id = COALESCE(?, teachmenow_user_id),
+             teachmenow_enrolment_id = COALESCE(?, teachmenow_enrolment_id),
+             last_synced_at = ?,
+             updated_at = ?
          WHERE id = ?`
       )
         .bind(tmnUserId, tmnEnrolId, now, now, learnerId)
@@ -800,17 +830,18 @@ export function createApiApp() {
         learnerId,
         teachmenowUserId: tmnUserId,
         courseId,
-        returnUrl: `${new URL(c.req.url).origin}/portal`,
+        returnUrl: IELTS_DASHBOARD_URL,
       },
       sandboxResponseBuilder: () => ({
-        launchUrl: `${publicBase}/?programme=ielts&course=${encodeURIComponent(courseId)}&partner_token=${launchToken}`,
+        launchUrl: `${publicBase}/?returnUrl=${encodeURIComponent(IELTS_DASHBOARD_URL)}&programme=ielts&course=${encodeURIComponent(courseId)}&partner_token=${launchToken}`,
+        returnUrl: IELTS_DASHBOARD_URL,
         expiresInSeconds: 300,
       }),
     });
 
     const launchUrl = String(
       syncResult.response.launchUrl ||
-        `${publicBase}/?programme=ielts&course=${encodeURIComponent(courseId)}`
+        `${publicBase}/?returnUrl=${encodeURIComponent(IELTS_DASHBOARD_URL)}`
     );
 
     return c.json({ ok: true, launchUrl, mode: syncResult.mode, syncResult });
@@ -833,6 +864,11 @@ export function createApiApp() {
     const enrolId = String(learner.teachmenow_enrolment_id || `tmn_enr_${learnerId.slice(-8)}`);
     const currentCompleted = Number(learner.lessons_completed || 0);
     const totalLessons = Number(learner.total_lessons || 58);
+    const institution = await c.env.DB.prepare(
+      "SELECT teachmenow_org_id FROM institutions WHERE id = ?"
+    )
+      .bind(session.institutionId)
+      .first<{ teachmenow_org_id: string | null }>();
 
     const syncResult = await sendToTeachMeNow({
       env: c.env,
@@ -841,7 +877,13 @@ export function createApiApp() {
       eventType: "enrolment.pull_progress",
       endpoint: `/enrolments/${enrolId}/progress`,
       method: "GET",
-      payload: { learnerId, teachmenowEnrolmentId: enrolId },
+      payload: {
+        learnerId,
+        email: learner.email,
+        teachmenowUserId: learner.teachmenow_user_id || "",
+        teachmenowOrgId: institution?.teachmenow_org_id || "",
+        teachmenowEnrolmentId: enrolId,
+      },
       sandboxResponseBuilder: () => {
         const nextCompleted = Math.min(totalLessons, currentCompleted + 2);
         return {
@@ -861,12 +903,19 @@ export function createApiApp() {
 
     if (syncResult.status !== "failed") {
       const completed = Number(syncResult.response.lessonsCompleted ?? currentCompleted);
-      const pct = Math.min(100, Math.round((completed / Math.max(1, totalLessons)) * 100));
+      const reportedTotal = Number(syncResult.response.totalLessons || totalLessons);
+      const pct = Math.min(100, Math.round((completed / Math.max(1, reportedTotal)) * 100));
       const unit = String(syncResult.response.currentUnit || learner.current_unit);
+      const foundUserId = syncResult.response.teachmenowUserId
+        ? String(syncResult.response.teachmenowUserId)
+        : null;
       await c.env.DB.prepare(
-        "UPDATE learners SET lessons_completed = ?, progress_pct = ?, current_unit = ?, last_synced_at = ?, updated_at = ? WHERE id = ?"
+        `UPDATE learners
+         SET lessons_completed = ?, total_lessons = ?, progress_pct = ?, current_unit = ?,
+             teachmenow_user_id = COALESCE(?, teachmenow_user_id), last_synced_at = ?, updated_at = ?
+         WHERE id = ?`
       )
-        .bind(completed, pct, unit, now, now, learnerId)
+        .bind(completed, reportedTotal, pct, unit, foundUserId, now, now, learnerId)
         .run();
     }
 
@@ -1459,7 +1508,7 @@ export function createApiApp() {
     const origin = new URL(c.req.url).origin;
     return c.json({
       mode: c.env.TEACHMENOW_MODE === "live" ? "live" : "sandbox",
-      teachmenowApiBaseUrl: c.env.TEACHMENOW_API_BASE_URL || "https://teachmenow.ai/api/v1",
+      teachmenowApiBaseUrl: resolveTeachMeNowApiBase(c.env.TEACHMENOW_API_BASE_URL),
       teachmenowPublicUrl: c.env.TEACHMENOW_PUBLIC_URL || "https://teachmenow.ai",
       inboundWebhookUrl: `${origin}/api/webhooks/teachmenow`,
       workersAiBound: Boolean(c.env.AI),

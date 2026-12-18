@@ -21,6 +21,274 @@ export interface OutboundCallResult {
   errorMessage?: string;
 }
 
+export const TEACHMENOW_API_ORIGIN = "http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500";
+export const IELTS_DASHBOARD_URL = "https://ielts.e-teach.uk";
+
+const API_KEY_HELP =
+  "Set the Cloudflare secret TEACHMENOW_API_KEY to the admin API key from teachmenow.ai (signed-in admin, API key). Live calls send it as the X-API-Key header. Without it, the lessons API answers 403 Admin privileges required.";
+
+/** The public site and api.teachmenow.ai are not this portal's lessons API. Live calls use the EC2 server. */
+export function resolveTeachMeNowApiBase(configured?: string): string {
+  const base = (configured || "").trim().replace(/\/+$/, "");
+  const pointsAtOldHost =
+    !base ||
+    base === "https://teachmenow.ai" ||
+    base === "http://teachmenow.ai" ||
+    base === "https://api.teachmenow.ai" ||
+    base === "http://api.teachmenow.ai" ||
+    base === "https://teachmenow.ai/api" ||
+    base.startsWith("https://teachmenow.ai/api/") ||
+    base.startsWith("http://teachmenow.ai/api/");
+  return pointsAtOldHost ? TEACHMENOW_API_ORIGIN : base;
+}
+
+export function extractLessonProgress(data: unknown): {
+  lessonsCompleted: number;
+  totalLessons: number;
+  currentUnit: string;
+} | null {
+  const courses: Array<{ lessons_completed: number; lesson_count: number; title?: string }> = [];
+  const completedTitles: string[] = [];
+  const nextTitles: string[] = [];
+
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    const row = node as Record<string, unknown>;
+    if (typeof row.lessons_completed === "number" && typeof row.lesson_count === "number") {
+      courses.push({
+        lessons_completed: row.lessons_completed,
+        lesson_count: row.lesson_count,
+        title: typeof row.title === "string" ? row.title : typeof row.name === "string" ? row.name : undefined,
+      });
+    }
+    const title = [row.lesson_title, row.lessonTitle, row.title, row.name].find((value) => typeof value === "string") as
+      | string
+      | undefined;
+    const completed =
+      typeof row.completed_at === "string" ||
+      row.has_user_completed === true ||
+      row.status === "completed" ||
+      row.status === "COMPLETED";
+    const unfinished =
+      row.has_user_completed === false ||
+      row.status === "not-started" ||
+      row.status === "in-progress" ||
+      row.status === "IN_PROGRESS";
+    if (title && completed) completedTitles.push(title);
+    if (title && unfinished && !completed) nextTitles.push(title);
+    for (const value of Object.values(row)) visit(value);
+  };
+
+  visit(data);
+
+  if (courses.length > 0) {
+    const lessonsCompleted = courses.reduce((sum, course) => sum + course.lessons_completed, 0);
+    const totalLessons = courses.reduce((sum, course) => sum + course.lesson_count, 0);
+    const current = courses.find((course) => course.lessons_completed < course.lesson_count);
+    return {
+      lessonsCompleted,
+      totalLessons: Math.max(totalLessons, lessonsCompleted),
+      currentUnit: nextTitles[0] || current?.title || completedTitles.at(-1) || "IELTS lessons",
+    };
+  }
+
+  if (completedTitles.length > 0 || nextTitles.length > 0) {
+    return {
+      lessonsCompleted: completedTitles.length,
+      totalLessons: completedTitles.length + nextTitles.length,
+      currentUnit: nextTitles[0] || completedTitles.at(-1) || "IELTS lessons",
+    };
+  }
+
+  return null;
+}
+
+function findNumericUserId(node: unknown, email: string): string | null {
+  const wanted = email.trim().toLowerCase();
+  let found: string | null = null;
+  const visit = (value: unknown) => {
+    if (found || !value || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    const row = value as Record<string, unknown>;
+    const rowEmail = typeof row.email === "string" ? row.email.trim().toLowerCase() : "";
+    const rawId = row.user_id ?? row.userId ?? row.id;
+    if (rowEmail === wanted && (typeof rawId === "number" || (typeof rawId === "string" && /^\d+$/.test(rawId)))) {
+      found = String(rawId);
+      return;
+    }
+    for (const child of Object.values(row)) visit(child);
+  };
+  visit(node);
+  return found;
+}
+
+function liveRequestFor(params: {
+  eventType: string;
+  endpoint: string;
+  method: "POST" | "GET" | "PUT";
+  payload: Record<string, unknown>;
+}): { method: "POST" | "GET" | "PUT"; endpoint: string; body: Record<string, unknown> | null; error?: string; localResponse?: Record<string, unknown> } {
+  const { eventType, payload } = params;
+  if (eventType === "institution.sync") {
+    const name = String(payload.name || "").trim();
+    if (!name) return { method: "POST", endpoint: "/admin/organisations", body: null, error: "Institution name is required." };
+    return {
+      method: "POST",
+      endpoint: "/admin/organisations",
+      body: { name, allow_public_courses: false },
+    };
+  }
+
+  if (eventType === "enrolment.create" || eventType === "enrolment.sync") {
+    const orgId = String(payload.teachmenowOrgId || "");
+    const email = String(payload.email || "").trim();
+    if (!/^\d+$/.test(orgId)) {
+      return {
+        method: "POST",
+        endpoint: "/organisations/{organisation_id}/users",
+        body: null,
+        error:
+          "This charity has no numeric teachmenow organisation id yet. Register it again after TEACHMENOW_API_KEY is set, so the lessons API can create the organisation.",
+      };
+    }
+    if (!email) return { method: "POST", endpoint: `/organisations/${orgId}/users`, body: null, error: "Learner email is required." };
+    return {
+      method: "POST",
+      endpoint: `/organisations/${orgId}/users`,
+      body: { emails: [email], organisation_role: "STUDENT", class_ids: [] },
+    };
+  }
+
+  if (eventType === "enrolment.pull_progress") {
+    const userId = String(payload.teachmenowUserId || "");
+    if (/^\d+$/.test(userId)) {
+      return { method: "GET", endpoint: `/manage/users/${userId}`, body: null };
+    }
+    const orgId = String(payload.teachmenowOrgId || "");
+    if (/^\d+$/.test(orgId) && payload.email) {
+      return { method: "GET", endpoint: `/organisations/${orgId}/management`, body: null };
+    }
+    return {
+      method: "GET",
+      endpoint: "/manage/users/{user_id}",
+      body: null,
+      error:
+        "This learner has no numeric teachmenow user id. Enrol them again once the charity exists on the lessons API, then pull progress.",
+    };
+  }
+
+  if (eventType === "learner.launch_session") {
+    const returnUrl = String(payload.returnUrl || IELTS_DASHBOARD_URL);
+    return {
+      method: "GET",
+      endpoint: "/",
+      body: null,
+      localResponse: {
+        launchUrl: `https://teachmenow.ai/?returnUrl=${encodeURIComponent(returnUrl)}`,
+        returnUrl,
+        note: "teachmenow.ai has no launch-session API. The portal opens the lessons site with returnUrl set to the IELTS dashboard. The Back to IELTS dashboard button still has to be added in the teachmenow.ai app.",
+      },
+    };
+  }
+
+  return {
+    method: params.method,
+    endpoint: params.endpoint,
+    body: null,
+    error: `teachmenow.ai has no endpoint for ${eventType}. The live API at ${TEACHMENOW_API_ORIGIN} does not accept ${params.endpoint}.`,
+  };
+}
+
+async function finishLiveResponse(args: {
+  eventType: string;
+  payload: Record<string, unknown>;
+  responseObj: Record<string, unknown>;
+  apiKey: string;
+  baseUrl: string;
+}): Promise<Record<string, unknown>> {
+  const { eventType, payload, responseObj, apiKey, baseUrl } = args;
+
+  if (eventType === "institution.sync") {
+    const org = responseObj.organisation as Record<string, unknown> | undefined;
+    const id = org?.id ?? responseObj.id;
+    if (typeof id !== "number" && !(typeof id === "string" && /^\d+$/.test(id))) {
+      return { ...responseObj, error: "teachmenow.ai did not return a numeric organisation id." };
+    }
+    return { ...responseObj, teachmenowOrgId: String(id), status: "synced" };
+  }
+
+  if (eventType === "enrolment.create" || eventType === "enrolment.sync") {
+    const results = Array.isArray(responseObj.results) ? (responseObj.results as Record<string, unknown>[]) : [];
+    const row = results[0];
+    const ok = row && ["created", "resent", "skipped"].includes(String(row.status));
+    if (!ok) {
+      return {
+        ...responseObj,
+        error: row
+          ? `teachmenow.ai could not add this learner (${String(row.status)}).`
+          : "teachmenow.ai did not return a user result.",
+      };
+    }
+    const userId = row.user_id ?? row.userId ?? row.id;
+    return {
+      ...responseObj,
+      ...(userId != null && String(userId) !== "" ? { teachmenowUserId: String(userId) } : {}),
+      ...(typeof row.email === "string" ? { teachmenowEnrolmentId: `org-user:${row.email}` } : {}),
+      status: "active",
+    };
+  }
+
+  if (eventType === "enrolment.pull_progress") {
+    let progressBody = responseObj;
+    const userId = String(payload.teachmenowUserId || "");
+    if (!/^\d+$/.test(userId)) {
+      const found = findNumericUserId(responseObj, String(payload.email || ""));
+      if (!found) {
+        return {
+          ...responseObj,
+          error: "teachmenow.ai organisation management did not include this learner's numeric user id.",
+        };
+      }
+      const res = await fetch(`${baseUrl}/manage/users/${found}`, {
+        headers: { Accept: "application/json", "X-API-Key": apiKey },
+      });
+      const text = await res.text();
+      let parsed: Record<string, unknown> = {};
+      try {
+        parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+      } catch {
+        parsed = { raw: text.slice(0, 500) };
+      }
+      if (!res.ok) {
+        const detail = typeof parsed.detail === "string" ? parsed.detail : "";
+        return {
+          ...parsed,
+          error: `teachmenow.ai returned HTTP ${res.status}${detail ? `: ${detail}` : ""} while reading learner progress.`,
+        };
+      }
+      progressBody = { ...parsed, teachmenowUserId: found };
+    }
+
+    const extracted = extractLessonProgress(progressBody);
+    if (!extracted) {
+      return {
+        ...progressBody,
+        error: "teachmenow.ai replied, but the progress payload had no lesson counts. The raw response is in this audit entry.",
+      };
+    }
+    return { ...progressBody, ...extracted };
+  }
+
+  return responseObj;
+}
+
 export async function sendToTeachMeNow(params: OutboundCallParams): Promise<OutboundCallResult> {
   const {
     env,
@@ -35,58 +303,95 @@ export async function sendToTeachMeNow(params: OutboundCallParams): Promise<Outb
 
   const now = new Date().toISOString();
   const eventId = generateId("evt");
-  const mode = env.TEACHMENOW_MODE === "live" && env.TEACHMENOW_API_BASE_URL ? "live" : "sandbox";
+  const mode = env.TEACHMENOW_MODE === "live" ? "live" : "sandbox";
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const bodyStr = JSON.stringify(payload);
   const secret = getWebhookSecret(env.TEACHMENOW_WEBHOOK_SECRET);
-  const signature = await signHmacHex(secret, `${timestamp}.${bodyStr}`);
+  const signature = await signHmacHex(secret, `${timestamp}.${JSON.stringify(payload)}`);
 
   let status: "delivered" | "simulated" | "failed" = "simulated";
   let httpStatus = 200;
   let responseObj: Record<string, unknown> = {};
   let errorMessage: string | undefined;
+  let loggedPayload = payload;
 
   if (mode === "live") {
-    const baseUrl = (env.TEACHMENOW_API_BASE_URL || "https://teachmenow.ai/api/v1").replace(/\/+$/, "");
-    const targetUrl = `${baseUrl}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+    const adapted = liveRequestFor({ eventType, endpoint, method, payload });
+    loggedPayload = {
+      portalEvent: eventType,
+      apiBase: resolveTeachMeNowApiBase(env.TEACHMENOW_API_BASE_URL),
+      request: adapted.body,
+      portal: payload,
+    };
 
-    try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        "X-TMN-Event-Id": eventId,
-        "X-TMN-Event-Type": eventType,
-        "X-TMN-Timestamp": timestamp,
-        "X-TMN-Signature": `sha256=${signature}`,
-      };
-      if (env.TEACHMENOW_API_KEY) {
-        headers["Authorization"] = `Bearer ${env.TEACHMENOW_API_KEY}`;
-      }
-
-      const res = await fetch(targetUrl, {
-        method,
-        headers,
-        body: method === "GET" ? undefined : bodyStr,
-      });
-
-      httpStatus = res.status;
-      const text = await res.text();
-      try {
-        responseObj = text ? (JSON.parse(text) as Record<string, unknown>) : { ok: res.ok };
-      } catch {
-        responseObj = { raw: text.slice(0, 500) };
-      }
-
-      if (res.ok) {
-        status = "delivered";
-      } else {
-        status = "failed";
-        errorMessage = `teachmenow.ai returned HTTP ${res.status}`;
-      }
-    } catch (err) {
+    if (adapted.localResponse) {
+      status = "delivered";
+      httpStatus = 200;
+      responseObj = adapted.localResponse;
+    } else if (adapted.error) {
       status = "failed";
-      httpStatus = 502;
-      errorMessage = err instanceof Error ? err.message : "Network error contacting teachmenow.ai";
-      responseObj = { error: errorMessage };
+      httpStatus = 0;
+      errorMessage = adapted.error;
+      responseObj = { error: adapted.error };
+    } else if (!env.TEACHMENOW_API_KEY) {
+      status = "failed";
+      httpStatus = 0;
+      errorMessage = API_KEY_HELP;
+      responseObj = { error: API_KEY_HELP };
+    } else {
+      const baseUrl = resolveTeachMeNowApiBase(env.TEACHMENOW_API_BASE_URL);
+      const targetUrl = `${baseUrl}${adapted.endpoint.startsWith("/") ? adapted.endpoint : `/${adapted.endpoint}`}`;
+      const outboundBody = adapted.body ? JSON.stringify(adapted.body) : "";
+
+      try {
+        const headers: Record<string, string> = {
+          Accept: "application/json",
+          "X-API-Key": env.TEACHMENOW_API_KEY,
+          "X-TMN-Event-Id": eventId,
+          "X-TMN-Event-Type": eventType,
+          "X-TMN-Timestamp": timestamp,
+          "X-TMN-Signature": `sha256=${signature}`,
+        };
+        if (adapted.method !== "GET") headers["Content-Type"] = "application/json";
+
+        const res = await fetch(targetUrl, {
+          method: adapted.method,
+          headers,
+          body: adapted.method === "GET" ? undefined : outboundBody,
+        });
+
+        httpStatus = res.status;
+        const text = await res.text();
+        try {
+          responseObj = text ? (JSON.parse(text) as Record<string, unknown>) : { ok: res.ok };
+        } catch {
+          responseObj = { raw: text.slice(0, 500) };
+        }
+
+        if (res.ok) {
+          responseObj = await finishLiveResponse({
+            eventType,
+            payload,
+            responseObj,
+            apiKey: env.TEACHMENOW_API_KEY,
+            baseUrl,
+          });
+          if (typeof responseObj.error === "string") {
+            status = "failed";
+            errorMessage = responseObj.error;
+          } else {
+            status = "delivered";
+          }
+        } else {
+          status = "failed";
+          const detail = typeof responseObj.detail === "string" ? responseObj.detail : "";
+          errorMessage = `teachmenow.ai returned HTTP ${res.status}${detail ? `: ${detail}` : ""}. ${API_KEY_HELP}`;
+        }
+      } catch (err) {
+        status = "failed";
+        httpStatus = 502;
+        errorMessage = err instanceof Error ? err.message : "Network error contacting teachmenow.ai";
+        responseObj = { error: errorMessage };
+      }
     }
   } else {
     status = "simulated";
@@ -115,7 +420,7 @@ export async function sendToTeachMeNow(params: OutboundCallParams): Promise<Outb
       eventId,
       status,
       httpStatus,
-      bodyStr,
+      JSON.stringify(loggedPayload),
       JSON.stringify(responseObj),
       errorMessage ?? null,
       now

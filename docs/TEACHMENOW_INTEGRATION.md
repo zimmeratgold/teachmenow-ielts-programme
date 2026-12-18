@@ -20,7 +20,20 @@ Every outbound request (`Portal → teachmenow.ai`) and every inbound webhook (`
 
 ## 1. Outbound Endpoints (`Portal → teachmenow.ai`)
 
-Configured via `TEACHMENOW_API_BASE_URL` (default `https://teachmenow.ai/api/v1`) and enabled when `TEACHMENOW_MODE=live`.
+Live calls go to `http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500` (`TEACHMENOW_API_BASE_URL`, no trailing slash). `https://teachmenow.ai` stays the learner-facing site. `https://teachmenow.ai/api/v1` and `https://api.teachmenow.ai` are not this API and are rewritten to the EC2 host.
+
+The live API does not use the HMAC paths below. It uses an admin session or the `X-API-Key` header. Set Cloudflare secret **`TEACHMENOW_API_KEY`** to the key from a teachmenow.ai admin account (API key page). Until that secret is set, signup and progress pull are stored on IELTS With Us and the audit log says the key is missing. Do not invent a key.
+
+| Portal action | Live request |
+|---|---|
+| Charity registers | `POST /admin/organisations` with `{ "name", "allow_public_courses": false }` |
+| Learner enrols | `POST /organisations/{organisation_id}/users` with `{ "emails": [email], "organisation_role": "STUDENT", "class_ids": [] }` |
+| Pull progress | `GET /manage/users/{user_id}`, or the organisation management list when only the email is known |
+| Open lessons | No launch API. The portal opens `https://teachmenow.ai/?returnUrl=https://ielts.e-teach.uk` |
+
+teachmenow.ai does not push lesson results. Pull reads them. A "Back to IELTS dashboard" button is not in the teachmenow.ai app yet; `returnUrl` is sent so that app can add the button.
+
+The HMAC contract below remains the shape of the portal's own audit events and of inbound webhooks, if teachmenow.ai later posts them to `https://ielts.e-teach.uk/api/webhooks/teachmenow`.
 
 ### `POST /institutions/sync`
 Registers or updates a partner institution.

@@ -18,7 +18,8 @@ const localEnv: Env = {
   APP_NAME: "TeachMeNow IELTS Programme (Local Dev)",
   TEACHMENOW_PUBLIC_URL: process.env.TEACHMENOW_PUBLIC_URL || "https://teachmenow.ai",
   TEACHMENOW_MODE: (process.env.TEACHMENOW_MODE as "sandbox" | "live") || "sandbox",
-  TEACHMENOW_API_BASE_URL: process.env.TEACHMENOW_API_BASE_URL || "https://teachmenow.ai/api/v1",
+  TEACHMENOW_API_BASE_URL:
+    process.env.TEACHMENOW_API_BASE_URL || "http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500",
   TEACHMENOW_API_KEY: process.env.TEACHMENOW_API_KEY,
   TEACHMENOW_WEBHOOK_SECRET:
     process.env.TEACHMENOW_WEBHOOK_SECRET || "teachmenow-ielts-local-dev-webhook-secret",

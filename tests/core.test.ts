@@ -8,6 +8,7 @@ import {
   verifySessionToken,
 } from "../functions/lib/crypto";
 import { buildHeuristicSummary } from "../functions/lib/summariser";
+import { extractLessonProgress, resolveTeachMeNowApiBase } from "../functions/lib/teachmenow";
 
 describe("crypto helpers", () => {
   it("hashes and verifies passwords with PBKDF2", async () => {
@@ -75,5 +76,30 @@ describe("IELTS conversation summariser", () => {
     expect(summary.recommendedLessons.length).toBeGreaterThan(0);
     expect(summary.strengths.some((s) => s.includes("voice") || s.includes("spoken"))).toBe(true);
     expect(summary.modelUsed).toBe("structured-ielts-heuristic");
+  });
+});
+
+describe("teachmenow.ai live API mapping", () => {
+  it("sends live calls to the EC2 lessons API instead of the public website", () => {
+    const origin = "http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500";
+    expect(resolveTeachMeNowApiBase("https://teachmenow.ai/api/v1")).toBe(origin);
+    expect(resolveTeachMeNowApiBase("https://teachmenow.ai")).toBe(origin);
+    expect(resolveTeachMeNowApiBase("https://api.teachmenow.ai")).toBe(origin);
+    expect(resolveTeachMeNowApiBase(`${origin}/`)).toBe(origin);
+  });
+
+  it("reads lesson counts from a teachmenow progress payload", () => {
+    const progress = extractLessonProgress({
+      user: { id: 42 },
+      courses: [
+        { title: "IELTS Academic B1", lessons_completed: 4, lesson_count: 132 },
+        { name: "Extra practice", lessons_completed: 1, lesson_count: 3 },
+      ],
+    });
+    expect(progress).toEqual({
+      lessonsCompleted: 5,
+      totalLessons: 135,
+      currentUnit: "IELTS Academic B1",
+    });
   });
 });

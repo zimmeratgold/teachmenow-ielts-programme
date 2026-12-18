@@ -12,7 +12,7 @@ function createTestEnv(): Env {
     APP_NAME: "TeachMeNow IELTS Programme Test",
     TEACHMENOW_PUBLIC_URL: "https://teachmenow.ai",
     TEACHMENOW_MODE: "sandbox",
-    TEACHMENOW_API_BASE_URL: "https://teachmenow.ai/api/v1",
+    TEACHMENOW_API_BASE_URL: "http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500",
     TEACHMENOW_WEBHOOK_SECRET: "unit-test-webhook-secret-999",
     SESSION_SECRET: "unit-test-session-secret-32-chars-min",
   };
