@@ -25,6 +25,6 @@ APP_NAME = "IELTS With Us"
 TEACHMENOW_PUBLIC_URL = "https://teachmenow.ai"
 # Lessons API. The public site stays TEACHMENOW_PUBLIC_URL. No trailing slash.
 # TEACHMENOW_MODE is live only after TEACHMENOW_API_KEY is set in Cloudflare secrets.
-TEACHMENOW_MODE = "sandbox"
+TEACHMENOW_MODE = "live"
 TEACHMENOW_API_BASE_URL = "http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500"
 SUMMARY_MODEL = "@cf/meta/llama-3.1-8b-instruct"
