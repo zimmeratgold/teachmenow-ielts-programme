@@ -1,122 +1,91 @@
-# Two-Way Integration Contract with `teachmenow.ai`
+# Lessons API and the IELTS dashboard
 
-This document specifies the signed HTTP/JSON contract between the **TeachMeNow IELTS Programme Portal** (hosted on Cloudflare Pages) and **`teachmenow.ai`**.
+The dashboard is [https://ielts.e-teach.uk](https://ielts.e-teach.uk). Learners open lessons at [https://teachmenow.ai](https://teachmenow.ai). Live calls from the dashboard go to the lessons API:
 
-## Authentication & Request Signing
+`http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500`
 
-Every outbound request (`Portal → teachmenow.ai`) and every inbound webhook (`teachmenow.ai → Portal`) is signed using HMAC-SHA256 with a shared secret (`TEACHMENOW_WEBHOOK_SECRET`).
+That value is `TEACHMENOW_API_BASE_URL`, with no trailing slash. `https://teachmenow.ai` is only the site a learner sees. `https://teachmenow.ai/api/v1` and `https://api.teachmenow.ai` are not this API. If either of those is configured, the portal rewrites the base to the EC2 host above.
 
-### Required Headers
+The committed default of `TEACHMENOW_MODE` is `sandbox`. Sandbox stores the enrolment on the dashboard and writes a pretend response. It does not call the lessons API. Set `TEACHMENOW_MODE` to `live` in the Cloudflare worker to send the requests below.
 
-| Header | Description |
+## Live requests
+
+Authentication is the header `X-API-Key: <TEACHMENOW_API_KEY>`. The key comes from a signed-in teachmenow.ai admin (API key page). Store it as an encrypted Cloudflare secret. The portal also sends `X-TMN-Timestamp`, `X-TMN-Signature`, `X-TMN-Event-Id`, and `X-TMN-Event-Type`. The lessons API grants access from `X-API-Key`, not from those signature headers, and not from `Authorization: Bearer`.
+
+Until `TEACHMENOW_API_KEY` is set, charity signup and progress pull are saved on the dashboard only. The audit log says the key is missing. The learner stays pending sync.
+
+| Dashboard action | Live request |
 |---|---|
-| `X-TMN-Timestamp` | Unix epoch seconds (string), e.g. `1765113600` |
-| `X-TMN-Signature` | `sha256=<hex(HMAC_SHA256(secret, timestamp + "." + rawBody))>` |
-| `X-TMN-Event-Id` | Unique event ID used for idempotency |
-| `X-TMN-Event-Type` | Event name (e.g. `enrolment.create`, `lesson.completed`) |
-| `Authorization` | *(Outbound only)* `Bearer <TEACHMENOW_API_KEY>` |
+| Charity registers | `POST /admin/organisations` with `{ "name", "allow_public_courses": false }`, then create class `IELTS With Us` and grant `IELTS Academic (tests)`, `IELTS With Us (Text)`, and `IELTS With Us (Video)` |
+| Learner enrols, or Sync is pressed | `POST /organisations/{organisation_id}/users` with `{ "emails": [email], "organisation_role": "STUDENT" }`, then add that learner to the `IELTS With Us` class |
+| Pull progress | `GET /manage/users/{user_id}` when the numeric user id is known. Otherwise `GET /organisations/{organisation_id}/management`, then `GET /manage/users/{user_id}` for the matching email |
+| Open lessons | No lessons-API call. The browser opens `https://teachmenow.ai/?returnUrl=https://ielts.e-teach.uk` |
+| Conversation summary | Not sent. The lessons API has no endpoint for it. In live mode the audit log records that the call is unavailable |
 
----
+`organisation_id` and `user_id` must be numeric ids returned by the lessons API. A sandbox stand-in such as `tmn_org_…` is not an organisation id. Register the charity again after the API key is set, then enrol the learner again, before Pull can succeed.
 
-## 1. Outbound Endpoints (`Portal → teachmenow.ai`)
+A successful organisation response must include a numeric `organisation.id` (or a numeric top-level `id`). The portal stores that as `teachmenowOrgId`.
 
-Live calls go to `http://ec2-16-61-48-69.eu-west-2.compute.amazonaws.com:8500` (`TEACHMENOW_API_BASE_URL`, no trailing slash). `https://teachmenow.ai` stays the learner-facing site. `https://teachmenow.ai/api/v1` and `https://api.teachmenow.ai` are not this API and are rewritten to the EC2 host.
+A successful enrolment response is `{ "results": [{ "status": "created" | "resent" | "skipped", "user_id": 123, "email": "…" }] }`. The portal stores `user_id` as `teachmenowUserId`.
 
-The live API does not use the HMAC paths below. It uses an admin session or the `X-API-Key` header. Set Cloudflare secret **`TEACHMENOW_API_KEY`** to the key from a teachmenow.ai admin account (API key page). Until that secret is set, signup and progress pull are stored on IELTS With Us and the audit log says the key is missing. Do not invent a key.
+Pull reads `lessons_completed` and `lesson_count` from the user payload and writes the lesson count, total, and current unit onto the learner. It does not write mock scores.
 
-| Portal action | Live request |
+teachmenow.ai does not push lesson results. There is no **Back to IELTS dashboard** control on teachmenow.ai. `returnUrl` is only a query on the address the portal opens.
+
+## Optional inbound webhook
+
+The dashboard still accepts a signed `POST` at:
+
+`https://ielts.e-teach.uk/api/webhooks/teachmenow`
+
+teachmenow.ai does not call this URL. Use it only if some other sender is built later, or from **Simulate Inbound Event** on the Sync page. A simulated event writes a real row and is an example, not a lesson the learner finished.
+
+The body is raw JSON. The signature is hex HMAC-SHA256 of `timestamp + "." + rawBody`, using `TEACHMENOW_WEBHOOK_SECRET`.
+
+| Header | Value |
 |---|---|
-| Charity registers | `POST /admin/organisations` with `{ "name", "allow_public_courses": false }` |
-| Learner enrols | `POST /organisations/{organisation_id}/users` with `{ "emails": [email], "organisation_role": "STUDENT", "class_ids": [] }` |
-| Pull progress | `GET /manage/users/{user_id}`, or the organisation management list when only the email is known |
-| Open lessons | No launch API. The portal opens `https://teachmenow.ai/?returnUrl=https://ielts.e-teach.uk` |
+| `X-TMN-Timestamp` | Unix epoch seconds |
+| `X-TMN-Signature` | `sha256=` plus the hex HMAC |
+| `Content-Type` | `application/json` |
 
-teachmenow.ai does not push lesson results. Pull reads them. A "Back to IELTS dashboard" button is not in the teachmenow.ai app yet; `returnUrl` is sent so that app can add the button.
+An unsigned body is rejected. The same `eventId` is stored once and is not applied again.
 
-The HMAC contract below remains the shape of the portal's own audit events and of inbound webhooks, if teachmenow.ai later posts them to `https://ielts.e-teach.uk/api/webhooks/teachmenow`.
+| `eventType` | Effect on the dashboard |
+|---|---|
+| `enrolment.confirmed` | Learner becomes active and the teachmenow ids are saved |
+| `lesson.completed` | Sets or increments `lessonsCompleted`, recalculates the percentage, updates `currentUnit` |
+| `mock.completed` | Saves Mock A or Mock B. `paper` containing `b` selects Mock B. Fields: `listening`, `reading`, `writing`, `speaking`, `overallEstimate`, `focusSkill` |
+| `tutor.session_summary` | Adds a conversation of the type synced from teachmenow.ai, with the summary attached |
+| `learner.alert` | Adds a note on that learner’s mentor thread |
 
-### `POST /institutions/sync`
-Registers or updates a partner institution.
+The learner is matched by `learnerId`, then `teachmenowUserId`, then `learnerEmail`.
+
 ```json
 {
-  "institutionId": "inst_abc123",
-  "name": "Bridgeway Educational Trust",
-  "orgType": "Registered Charity / Widening Access",
-  "country": "United Kingdom",
-  "contactEmail": "coordinator@thamescollege.edu.uk",
-  "seatLimit": 150,
-  "programme": "teachmenow-ielts"
-}
-```
-Expected response: `{ "teachmenowOrgId": "tmn_org_...", "status": "synced" }`
-
-### `POST /enrolments`
-Enrols an individual learner into one or more TeachMeNow IELTS courses (`english-bridge-ielts`, `ielts-academic-animation`, `ielts-academic-text`, `ielts-academic-tests`).
-```json
-{
-  "institutionId": "inst_abc123",
-  "learnerId": "lrn_xyz789",
-  "fullName": "Amina Hassan",
-  "email": "amina.hassan@thamescollege.edu.uk",
-  "studentRef": "TVIC-2026-014",
-  "cohort": "Pre-Sessional Autumn 2026",
-  "cefrLevel": "B2",
-  "targetBand": "7.0",
-  "pathway": "academic_animation",
-  "courseIds": ["ielts-academic-animation", "ielts-academic-tests"]
-}
-```
-Expected response: `{ "teachmenowUserId": "tmn_u_...", "teachmenowEnrolmentId": "tmn_enr_...", "status": "active" }`
-
-### `POST /learners/:teachmenowUserId/launch-session`
-Requests a short-lived SSO / magic launch URL so the learner can jump directly from the institutional portal into their active IELTS course on `teachmenow.ai`.
-```json
-{
-  "institutionId": "inst_abc123",
-  "learnerId": "lrn_xyz789",
+  "eventId": "tmn_evt_1001",
+  "eventType": "lesson.completed",
   "teachmenowUserId": "tmn_u_amina88",
-  "courseId": "ielts-academic-animation",
-  "returnUrl": "https://ielts.yourdomain.org/portal"
+  "data": {
+    "lessonTitle": "5.9: Test the Reach of a Claim",
+    "unitTitle": "Unit 5 - Writing Task 2",
+    "lessonsCompleted": 31
+  }
 }
 ```
-Expected response: `{ "launchUrl": "https://teachmenow.ai/...", "expiresInSeconds": 300 }`
 
-### `GET /enrolments/:teachmenowEnrolmentId/progress`
-Pulls current lesson count and active unit on demand.
-Expected response: `{ "lessonsCompleted": 31, "totalLessons": 67, "currentUnit": "Unit 5 - Writing Task 2" }`
-
-### `POST /conversations/summaries`
-Pushes an AI-generated summary of a logged institutional conversation (mentor thread or speaking room) so the `teachmenow.ai` AI tutor has up-to-date context.
-
----
-
-## 2. Inbound Webhook (`teachmenow.ai → Portal`)
-
-Endpoint: `POST https://<your-cloudflare-domain>/api/webhooks/teachmenow`
-
-Supported `eventType` values:
-
-1. **`enrolment.confirmed`** — Activates learner and saves `teachmenowUserId` / `teachmenowEnrolmentId`.
-2. **`lesson.completed`** — Increments or sets `lessonsCompleted`, recalculates progress %, updates `currentUnit`.
-3. **`mock.completed`** — Records Mock A or Mock B skill scores (`listening`, `reading`, `writing`, `speaking`, `overallEstimate`, `focusSkill`).
-4. **`tutor.session_summary`** — Logs an AI tutor session summary from `teachmenow.ai` directly into the portal's Conversations & Summaries archive.
-5. **`learner.alert`** — Appends a gentle check-in alert to the learner's coordinator mentor thread.
-
-### Example Inbound Payload (`mock.completed`)
 ```json
 {
-  "eventId": "tmn_evt_987654",
+  "eventId": "tmn_evt_1002",
   "eventType": "mock.completed",
-  "teachmenowUserId": "tmn_u_amina88",
   "learnerEmail": "amina.hassan@thamescollege.edu.uk",
   "data": {
-    "paper": "mock_b",
-    "listening": "35/40 (≈7.5)",
-    "reading": "33/40 (≈7.0)",
-    "writing": "Clear Task 1 overview; well-qualified Task 2 thesis",
-    "speaking": "Extended Part 3 answers with concrete examples",
-    "overallEstimate": "7.0",
-    "focusSkill": "Reading Passage 3 timing"
+    "paper": "mock_a",
+    "listening": "31/40 (≈6.5)",
+    "reading": "28/40 (≈6.0)",
+    "writing": "Task 1 overview is clear; Task 2 claims are too broad",
+    "speaking": "Fluent in Parts 1 and 2; Part 3 needs a reason and an example",
+    "overallEstimate": "6.0 – 6.5",
+    "focusSkill": "Writing Task 2"
   }
 }
 ```

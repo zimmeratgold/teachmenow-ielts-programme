@@ -8,7 +8,7 @@ import {
   verifySessionToken,
 } from "../functions/lib/crypto";
 import { buildHeuristicSummary } from "../functions/lib/summariser";
-import { extractLessonProgress, resolveTeachMeNowApiBase } from "../functions/lib/teachmenow";
+import { extractLessonProgress, pickLinkedCourseIds, resolveTeachMeNowApiBase } from "../functions/lib/teachmenow";
 
 describe("crypto helpers", () => {
   it("hashes and verifies passwords with PBKDF2", async () => {
@@ -86,6 +86,16 @@ describe("teachmenow.ai live API mapping", () => {
     expect(resolveTeachMeNowApiBase("https://teachmenow.ai")).toBe(origin);
     expect(resolveTeachMeNowApiBase("https://api.teachmenow.ai")).toBe(origin);
     expect(resolveTeachMeNowApiBase(`${origin}/`)).toBe(origin);
+  });
+
+  it("links the tests, text, and video IELTS courses by exact title", () => {
+    const picked = pickLinkedCourseIds([
+      { id: 213, title: "IELTS Academic (tests)" },
+      { id: 216, title: "IELTS With Us (Text)" },
+      { id: 219, title: "IELTS With US (video)" },
+      { id: 217, title: "IELTS With Us (Video)" },
+    ]);
+    expect(picked).toEqual({ ids: [213, 216, 217], missing: [] });
   });
 
   it("reads lesson counts from a teachmenow progress payload", () => {

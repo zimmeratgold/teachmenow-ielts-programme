@@ -27,6 +27,31 @@ export const IELTS_DASHBOARD_URL = "https://ielts.e-teach.uk";
 const API_KEY_HELP =
   "Set the Cloudflare secret TEACHMENOW_API_KEY to the admin API key from teachmenow.ai (signed-in admin, API key). Live calls send it as the X-API-Key header. Without it, the lessons API answers 403 Admin privileges required.";
 
+export const IELTS_CLASS_NAME = "IELTS With Us";
+export const IELTS_LINKED_COURSE_TITLES = [
+  "IELTS Academic (tests)",
+  "IELTS With Us (Text)",
+  "IELTS With Us (Video)",
+] as const;
+
+export function pickLinkedCourseIds(
+  courses: Array<{ id?: unknown; title?: unknown }>
+): { ids: number[]; missing: string[] } {
+  const ids: number[] = [];
+  const missing: string[] = [];
+  for (const title of IELTS_LINKED_COURSE_TITLES) {
+    const exact = courses.find((course) => String(course.title || "") === title);
+    const loose = courses.find(
+      (course) => String(course.title || "").trim().toLowerCase() === title.toLowerCase()
+    );
+    const match = exact || loose;
+    const id = Number(match?.id);
+    if (match && Number.isInteger(id) && id > 0) ids.push(id);
+    else missing.push(title);
+  }
+  return { ids, missing };
+}
+
 /** The public site and api.teachmenow.ai are not this portal's lessons API. Live calls use the EC2 server. */
 export function resolveTeachMeNowApiBase(configured?: string): string {
   const base = (configured || "").trim().replace(/\/+$/, "");
@@ -289,6 +314,155 @@ async function finishLiveResponse(args: {
   return responseObj;
 }
 
+async function teachmenowJson(
+  apiKey: string,
+  baseUrl: string,
+  method: "GET" | "POST" | "PUT",
+  endpoint: string,
+  body?: Record<string, unknown>
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  const res = await fetch(`${baseUrl}${endpoint}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      "X-API-Key": apiKey,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    data = { raw: text.slice(0, 500) };
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function ensureIeltsCourseAccess(args: {
+  apiKey: string;
+  baseUrl: string;
+  organisationId: string;
+  learnerEmail?: string;
+}): Promise<{ classId?: number; courseIds?: number[]; error?: string }> {
+  const { apiKey, baseUrl, organisationId, learnerEmail } = args;
+  if (!/^\d+$/.test(organisationId)) {
+    return { error: "Cannot link IELTS courses until the organisation has a numeric teachmenow id." };
+  }
+
+  const coursesRes = await teachmenowJson(apiKey, baseUrl, "GET", "/admin/courses");
+  if (!coursesRes.ok) {
+    return { error: `Could not read teachmenow courses (HTTP ${coursesRes.status}).` };
+  }
+  const courses = Array.isArray(coursesRes.data.courses)
+    ? (coursesRes.data.courses as Array<{ id?: unknown; title?: unknown }>)
+    : [];
+  const picked = pickLinkedCourseIds(courses);
+  if (picked.missing.length > 0) {
+    return { error: `teachmenow.ai is missing these courses: ${picked.missing.join(", ")}.` };
+  }
+
+  const managementRes = await teachmenowJson(
+    apiKey,
+    baseUrl,
+    "GET",
+    `/organisations/${organisationId}/management`
+  );
+  if (!managementRes.ok) {
+    return { error: `Could not read the teachmenow organisation (HTTP ${managementRes.status}).` };
+  }
+
+  const classes = Array.isArray(managementRes.data.classes)
+    ? (managementRes.data.classes as Array<Record<string, unknown>>)
+    : [];
+  let organisationClass = classes.find(
+    (item) => String(item.name || "").trim().toLowerCase() === IELTS_CLASS_NAME.toLowerCase()
+  );
+  if (!organisationClass) {
+    const created = await teachmenowJson(
+      apiKey,
+      baseUrl,
+      "POST",
+      `/admin/organisations/${organisationId}/classes`,
+      { name: IELTS_CLASS_NAME }
+    );
+    if (!created.ok) {
+      return { error: `Could not create the IELTS class (HTTP ${created.status}).` };
+    }
+    organisationClass = (created.data.class || created.data) as Record<string, unknown>;
+  }
+
+  const classId = Number(organisationClass.id);
+  if (!Number.isInteger(classId) || classId <= 0) {
+    return { error: "teachmenow.ai did not return a numeric class id." };
+  }
+
+  const assignedCourses = new Set(
+    Array.isArray(organisationClass.course_ids) ? organisationClass.course_ids.map((id) => Number(id)) : []
+  );
+  for (const courseId of picked.ids) {
+    if (assignedCourses.has(courseId)) continue;
+    const granted = await teachmenowJson(
+      apiKey,
+      baseUrl,
+      "PUT",
+      `/admin/organisation-classes/${classId}/courses/${courseId}`
+    );
+    if (!granted.ok && granted.status !== 409) {
+      return { error: `Could not link course ${courseId} (HTTP ${granted.status}).` };
+    }
+  }
+
+  if (learnerEmail) {
+    const members = Array.isArray(managementRes.data.members)
+      ? (managementRes.data.members as Array<Record<string, unknown>>)
+      : [];
+    const wanted = learnerEmail.trim().toLowerCase();
+    const member = members.find((item) => String(item.email || "").trim().toLowerCase() === wanted);
+    const userId = Number(member?.id);
+    if (!member || !Number.isInteger(userId) || userId <= 0) {
+      const refreshed = await teachmenowJson(
+        apiKey,
+        baseUrl,
+        "GET",
+        `/organisations/${organisationId}/management`
+      );
+      const refreshedMembers = Array.isArray(refreshed.data.members)
+        ? (refreshed.data.members as Array<Record<string, unknown>>)
+        : [];
+      const refreshedMember = refreshedMembers.find(
+        (item) => String(item.email || "").trim().toLowerCase() === wanted
+      );
+      const refreshedId = Number(refreshedMember?.id);
+      if (!refreshedMember || !Number.isInteger(refreshedId) || refreshedId <= 0) {
+        return { error: "The learner was invited, but teachmenow.ai did not list them in the organisation." };
+      }
+      const added = await teachmenowJson(
+        apiKey,
+        baseUrl,
+        "PUT",
+        `/admin/organisation-classes/${classId}/users/${refreshedId}`
+      );
+      if (!added.ok && added.status !== 409) {
+        return { error: `Could not add the learner to the IELTS class (HTTP ${added.status}).` };
+      }
+    } else {
+      const added = await teachmenowJson(
+        apiKey,
+        baseUrl,
+        "PUT",
+        `/admin/organisation-classes/${classId}/users/${userId}`
+      );
+      if (!added.ok && added.status !== 409) {
+        return { error: `Could not add the learner to the IELTS class (HTTP ${added.status}).` };
+      }
+    }
+  }
+
+  return { classId, courseIds: picked.ids };
+}
+
 export async function sendToTeachMeNow(params: OutboundCallParams): Promise<OutboundCallResult> {
   const {
     env,
@@ -380,6 +554,25 @@ export async function sendToTeachMeNow(params: OutboundCallParams): Promise<Outb
             errorMessage = responseObj.error;
           } else {
             status = "delivered";
+            if (eventType === "institution.sync" || eventType === "enrolment.create" || eventType === "enrolment.sync") {
+              const organisationId = String(
+                responseObj.teachmenowOrgId || payload.teachmenowOrgId || ""
+              );
+              const access = await ensureIeltsCourseAccess({
+                apiKey: env.TEACHMENOW_API_KEY,
+                baseUrl,
+                organisationId,
+                learnerEmail:
+                  eventType === "enrolment.create" || eventType === "enrolment.sync"
+                    ? String(payload.email || "")
+                    : undefined,
+              });
+              responseObj = { ...responseObj, courseAccess: access };
+              if (access.error) {
+                status = "failed";
+                errorMessage = access.error;
+              }
+            }
           }
         } else {
           status = "failed";
