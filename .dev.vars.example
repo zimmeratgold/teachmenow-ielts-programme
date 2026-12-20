@@ -16,3 +16,8 @@ TEACHMENOW_MODE=sandbox
 
 # Optional: fallback LLM provider if Workers AI binding is unavailable
 OPENAI_API_KEY=
+
+# Invite emails. Without RESEND_API_KEY, enrolment still works and the coordinator copies the invite code.
+RESEND_API_KEY=
+RESEND_FROM=IELTS With Us <noreply@e-teach.uk>
+SITE_URL=https://ielts.e-teach.uk

@@ -55,6 +55,21 @@ export interface LearnerRecord {
   mock_b: MockScore | null;
   notes: string;
   invite_code: string;
+  invite_email_status?: string | null;
+  invite_email_error?: string | null;
+  created_at: string;
+}
+
+export interface TutorRecord {
+  id: string;
+  full_name: string;
+  email: string;
+  invite_code: string;
+  status: string;
+  user_id: string | null;
+  teachmenow_user_id: string | null;
+  invite_email_status: string | null;
+  invite_email_error: string | null;
   created_at: string;
 }
 

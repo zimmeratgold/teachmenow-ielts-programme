@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeftRight, MessageSquareText, Users } from "lucide-react";
+import { ArrowLeftRight, GraduationCap, MessageSquareText, Users } from "lucide-react";
 import {
   apiFetch,
   type ConversationItem,
@@ -11,6 +11,7 @@ import {
 import { ConversationsPanel } from "../components/ConversationsPanel";
 import { IntegrationPanel } from "../components/IntegrationPanel";
 import { LearnersPanel } from "../components/LearnersPanel";
+import { TutorsPanel } from "../components/TutorsPanel";
 
 interface PortalPageProps {
   user: UserSession;
@@ -24,7 +25,7 @@ export const PortalPage: React.FC<PortalPageProps> = ({
   speakingTemplates,
 }) => {
   const isStaff = user.role === "institution_admin" || user.role === "coordinator";
-  const [section, setSection] = useState<"learners" | "conversations" | "integration">("learners");
+  const [section, setSection] = useState<"learners" | "tutors" | "conversations" | "integration">("learners");
   const [learners, setLearners] = useState<LearnerRecord[]>([]);
   const [stats, setStats] = useState({ total: 0, active: 0, synced: 0, avgProgress: 0 });
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -74,6 +75,16 @@ export const PortalPage: React.FC<PortalPageProps> = ({
           {isStaff ? "Learners & Enrolment" : "My IELTS Progress"}
         </button>
 
+        {user.role === "institution_admin" && (
+          <button
+            className={`sidebar-item ${section === "tutors" ? "active" : ""}`}
+            onClick={() => setSection("tutors")}
+          >
+            <GraduationCap size={17} />
+            Tutors
+          </button>
+        )}
+
         <button
           className={`sidebar-item ${section === "conversations" ? "active" : ""}`}
           onClick={() => setSection("conversations")}
@@ -104,6 +115,8 @@ export const PortalPage: React.FC<PortalPageProps> = ({
             onOpenConversations={() => setSection("conversations")}
           />
         )}
+
+        {section === "tutors" && user.role === "institution_admin" && <TutorsPanel />}
 
         {section === "conversations" && (
           <ConversationsPanel

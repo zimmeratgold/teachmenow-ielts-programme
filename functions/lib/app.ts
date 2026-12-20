@@ -23,6 +23,7 @@ import {
   type PartnerTurn,
 } from "./conversationPartner";
 import { summariseConversation, type MessageForSummary } from "./summariser";
+import { sendInviteEmail } from "./email";
 import { IELTS_DASHBOARD_URL, processInboundWebhook, resolveTeachMeNowApiBase, sendToTeachMeNow } from "./teachmenow";
 import type { Env, SessionPayload } from "./types";
 
@@ -256,38 +257,65 @@ export function createApiApp() {
         email: string;
       }>();
 
-    if (!learner) {
-      return c.json({ error: "We could not match that email and learner invite code." }, 404);
+    const tutor = learner
+      ? null
+      : await c.env.DB.prepare(
+          "SELECT id, institution_id, user_id, full_name, email FROM tutors WHERE LOWER(email) = ? AND UPPER(invite_code) = ?"
+        )
+          .bind(email, inviteCode)
+          .first<{
+            id: string;
+            institution_id: string;
+            user_id: string | null;
+            full_name: string;
+            email: string;
+          }>();
+
+    const invitee = learner || tutor;
+    if (!invitee) {
+      return c.json({ error: "We could not match that email and invite code." }, 404);
     }
-    if (learner.user_id) {
-      return c.json({ error: "This learner account has already been activated. Please sign in." }, 409);
+    if (invitee.user_id) {
+      return c.json({ error: "This account has already been activated. Please sign in." }, 409);
+    }
+
+    const existingUser = await c.env.DB.prepare("SELECT id FROM users WHERE LOWER(email) = ?").bind(email).first();
+    if (existingUser) {
+      return c.json({ error: "An account with this email already exists. Please sign in instead." }, 409);
     }
 
     const now = new Date().toISOString();
     const userId = generateId("usr");
     const { hash, salt } = await hashPassword(body.password);
+    const role = learner ? "learner" : "coordinator";
 
     await c.env.DB.prepare(
       `INSERT INTO users (id, institution_id, email, full_name, role, password_hash, password_salt, created_at)
-       VALUES (?, ?, ?, ?, 'learner', ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(userId, learner.institution_id, email, learner.full_name, hash, salt, now)
+      .bind(userId, invitee.institution_id, email, invitee.full_name, role, hash, salt, now)
       .run();
 
-    await c.env.DB.prepare("UPDATE learners SET user_id = ?, updated_at = ? WHERE id = ?")
-      .bind(userId, now, learner.id)
-      .run();
+    if (learner) {
+      await c.env.DB.prepare("UPDATE learners SET user_id = ?, updated_at = ? WHERE id = ?")
+        .bind(userId, now, learner.id)
+        .run();
+    } else if (tutor) {
+      await c.env.DB.prepare("UPDATE tutors SET user_id = ?, status = 'active', updated_at = ? WHERE id = ?")
+        .bind(userId, now, tutor.id)
+        .run();
+    }
 
     await issueSessionCookie(c, {
       userId,
-      institutionId: learner.institution_id,
+      institutionId: invitee.institution_id,
       email,
-      fullName: learner.full_name,
-      role: "learner",
-      learnerId: learner.id,
+      fullName: invitee.full_name,
+      role,
+      learnerId: learner?.id ?? null,
     });
 
-    return c.json({ ok: true, user: { id: userId, email, fullName: learner.full_name, role: "learner" } }, 201);
+    return c.json({ ok: true, user: { id: userId, email, fullName: invitee.full_name, role } }, 201);
   });
 
   app.post("/auth/login", async (c) => {
@@ -624,8 +652,24 @@ export function createApiApp() {
       }
     }
 
+    const institution = await env.DB.prepare("SELECT name FROM institutions WHERE id = ?")
+      .bind(institutionId)
+      .first<{ name: string }>();
+    const emailResult = await sendInviteEmail(env, {
+      to: cleanEmail,
+      fullName: input.fullName.trim(),
+      institutionName: institution?.name || "Your institution",
+      inviteCode,
+      role: "learner",
+    });
+    await env.DB.prepare(
+      "UPDATE learners SET invite_email_status = ?, invite_email_error = ?, updated_at = ? WHERE id = ?"
+    )
+      .bind(emailResult.sent ? "sent" : emailResult.skipped ? "not_configured" : "failed", emailResult.error || null, now, learnerId)
+      .run();
+
     const created = await env.DB.prepare("SELECT * FROM learners WHERE id = ?").bind(learnerId).first();
-    return { learner: created, syncResult, mentorConversationId: convId };
+    return { learner: created, syncResult, mentorConversationId: convId, inviteEmail: emailResult };
   }
 
   app.post("/learners", async (c) => {
@@ -723,6 +767,185 @@ export function createApiApp() {
     }
 
     return c.json({ ok: true, createdCount: created.length, skippedCount: skipped.length, skipped }, 201);
+  });
+
+  app.post("/learners/:id/resend-invite", async (c) => {
+    const session = requireSession(c);
+    if (!session || !isStaff(session)) return c.json({ error: "Coordinator access required." }, 403);
+    const learner = await c.env.DB.prepare(
+      "SELECT id, full_name, email, invite_code, user_id FROM learners WHERE id = ? AND institution_id = ?"
+    )
+      .bind(c.req.param("id"), session.institutionId)
+      .first<{ id: string; full_name: string; email: string; invite_code: string; user_id: string | null }>();
+    if (!learner) return c.json({ error: "Learner not found." }, 404);
+    if (learner.user_id) return c.json({ error: "This learner has already activated their account." }, 409);
+
+    const institution = await c.env.DB.prepare("SELECT name FROM institutions WHERE id = ?")
+      .bind(session.institutionId)
+      .first<{ name: string }>();
+    const emailResult = await sendInviteEmail(c.env, {
+      to: learner.email,
+      fullName: learner.full_name,
+      institutionName: institution?.name || "Your institution",
+      inviteCode: learner.invite_code,
+      role: "learner",
+    });
+    await c.env.DB.prepare(
+      "UPDATE learners SET invite_email_status = ?, invite_email_error = ?, updated_at = ? WHERE id = ?"
+    )
+      .bind(
+        emailResult.sent ? "sent" : emailResult.skipped ? "not_configured" : "failed",
+        emailResult.error || null,
+        new Date().toISOString(),
+        learner.id
+      )
+      .run();
+    if (!emailResult.sent) return c.json({ error: emailResult.error || "Invite email was not sent.", inviteEmail: emailResult }, 502);
+    return c.json({ ok: true, inviteEmail: emailResult });
+  });
+
+  app.get("/tutors", async (c) => {
+    const session = requireSession(c);
+    if (!session || !isStaff(session)) return c.json({ error: "Coordinator access required." }, 403);
+    const rows = await c.env.DB.prepare(
+      "SELECT id, full_name, email, invite_code, status, user_id, teachmenow_user_id, invite_email_status, invite_email_error, created_at FROM tutors WHERE institution_id = ? ORDER BY created_at DESC"
+    )
+      .bind(session.institutionId)
+      .all();
+    return c.json({ tutors: rows.results || [] });
+  });
+
+  app.post("/tutors", async (c) => {
+    const session = requireSession(c);
+    if (!session || session.role !== "institution_admin") {
+      return c.json({ error: "Only the institution coordinator can invite tutors." }, 403);
+    }
+    const body = (await c.req.json().catch(() => null)) as { fullName?: string; email?: string } | null;
+    if (!body?.fullName?.trim() || !body?.email?.trim()) {
+      return c.json({ error: "Tutor name and email are required." }, 400);
+    }
+    const email = body.email.trim().toLowerCase();
+    const existingUser = await c.env.DB.prepare("SELECT id FROM users WHERE LOWER(email) = ?").bind(email).first();
+    if (existingUser) return c.json({ error: "An account with this email already exists." }, 409);
+    const existingTutor = await c.env.DB.prepare(
+      "SELECT id FROM tutors WHERE institution_id = ? AND LOWER(email) = ?"
+    )
+      .bind(session.institutionId, email)
+      .first();
+    if (existingTutor) return c.json({ error: "This tutor has already been invited." }, 409);
+
+    const now = new Date().toISOString();
+    const tutorId = generateId("tut");
+    const inviteCode = generateCode("TUT");
+    await c.env.DB.prepare(
+      `INSERT INTO tutors (id, institution_id, full_name, email, invite_code, status, invite_email_status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'invited', 'pending', ?, ?)`
+    )
+      .bind(tutorId, session.institutionId, body.fullName.trim(), email, inviteCode, now, now)
+      .run();
+
+    const institution = await c.env.DB.prepare("SELECT name, teachmenow_org_id FROM institutions WHERE id = ?")
+      .bind(session.institutionId)
+      .first<{ name: string; teachmenow_org_id: string | null }>();
+    const emailResult = await sendInviteEmail(c.env, {
+      to: email,
+      fullName: body.fullName.trim(),
+      institutionName: institution?.name || "Your institution",
+      inviteCode,
+      role: "tutor",
+    });
+    const syncResult = await sendToTeachMeNow({
+      env: c.env,
+      institutionId: session.institutionId,
+      eventType: "staff.sync",
+      endpoint: "/staff",
+      payload: {
+        teachmenowOrgId: institution?.teachmenow_org_id || "",
+        email,
+        fullName: body.fullName.trim(),
+        teachmenowRole: "TEACHER",
+      },
+      sandboxResponseBuilder: () => ({
+        teachmenowUserId: `tmn_u_${tutorId.slice(-8)}`,
+        status: "active",
+      }),
+    });
+    await c.env.DB.prepare(
+      `UPDATE tutors SET invite_email_status = ?, invite_email_error = ?, teachmenow_user_id = COALESCE(?, teachmenow_user_id),
+       status = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(
+        emailResult.sent ? "sent" : emailResult.skipped ? "not_configured" : "failed",
+        emailResult.error || null,
+        syncResult.response.teachmenowUserId ? String(syncResult.response.teachmenowUserId) : null,
+        syncResult.status === "failed" ? "pending_sync" : "invited",
+        now,
+        tutorId
+      )
+      .run();
+
+    const tutor = await c.env.DB.prepare("SELECT * FROM tutors WHERE id = ?").bind(tutorId).first();
+    return c.json({ ok: true, tutor, inviteEmail: emailResult, syncResult }, 201);
+  });
+
+  app.post("/tutors/:id/resend-invite", async (c) => {
+    const session = requireSession(c);
+    if (!session || session.role !== "institution_admin") {
+      return c.json({ error: "Only the institution coordinator can resend tutor invitations." }, 403);
+    }
+    const tutor = await c.env.DB.prepare(
+      "SELECT id, full_name, email, invite_code, user_id FROM tutors WHERE id = ? AND institution_id = ?"
+    )
+      .bind(c.req.param("id"), session.institutionId)
+      .first<{ id: string; full_name: string; email: string; invite_code: string; user_id: string | null }>();
+    if (!tutor) return c.json({ error: "Tutor not found." }, 404);
+    if (tutor.user_id) return c.json({ error: "This tutor has already activated their account." }, 409);
+    const institution = await c.env.DB.prepare("SELECT name FROM institutions WHERE id = ?")
+      .bind(session.institutionId)
+      .first<{ name: string }>();
+    const emailResult = await sendInviteEmail(c.env, {
+      to: tutor.email,
+      fullName: tutor.full_name,
+      institutionName: institution?.name || "Your institution",
+      inviteCode: tutor.invite_code,
+      role: "tutor",
+    });
+    await c.env.DB.prepare(
+      "UPDATE tutors SET invite_email_status = ?, invite_email_error = ?, updated_at = ? WHERE id = ?"
+    )
+      .bind(
+        emailResult.sent ? "sent" : emailResult.skipped ? "not_configured" : "failed",
+        emailResult.error || null,
+        new Date().toISOString(),
+        tutor.id
+      )
+      .run();
+    if (!emailResult.sent) return c.json({ error: emailResult.error || "Invite email was not sent.", inviteEmail: emailResult }, 502);
+    return c.json({ ok: true, inviteEmail: emailResult });
+  });
+
+  app.post("/staff/sync-admin", async (c) => {
+    const session = requireSession(c);
+    if (!session || session.role !== "institution_admin") {
+      return c.json({ error: "Only the institution coordinator can sync the admin account." }, 403);
+    }
+    const institution = await c.env.DB.prepare("SELECT teachmenow_org_id FROM institutions WHERE id = ?")
+      .bind(session.institutionId)
+      .first<{ teachmenow_org_id: string | null }>();
+    const syncResult = await sendToTeachMeNow({
+      env: c.env,
+      institutionId: session.institutionId,
+      eventType: "staff.sync",
+      endpoint: "/staff",
+      payload: {
+        teachmenowOrgId: institution?.teachmenow_org_id || "",
+        email: session.email,
+        fullName: session.fullName,
+        teachmenowRole: "ADMIN",
+      },
+      sandboxResponseBuilder: () => ({ status: "active", teachmenowRole: "ADMIN" }),
+    });
+    return c.json({ ok: syncResult.status !== "failed", syncResult });
   });
 
   app.post("/learners/:id/sync", async (c) => {

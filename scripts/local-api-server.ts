@@ -26,6 +26,9 @@ const localEnv: Env = {
   SESSION_SECRET:
     process.env.SESSION_SECRET || "teachmenow-ielts-local-dev-session-secret-change-me",
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
+  RESEND_FROM: process.env.RESEND_FROM,
+  SITE_URL: process.env.SITE_URL,
 };
 
 const distDir = path.join(rootDir, "dist");

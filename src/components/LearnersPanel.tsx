@@ -105,7 +105,7 @@ export const LearnersPanel: React.FC<LearnersPanelProps> = ({
       setStudentRef("");
       setNotes("");
       setActionMsg(
-        `Enrolled ${fullName} and ${autoSync ? "synced to teachmenow.ai" : "queued for sync"}.`
+        `Enrolled ${fullName} and ${autoSync ? "synced to teachmenow.ai" : "queued for sync"}. An invite email is sent when email is configured; otherwise copy the invite code.`
       );
       await onRefresh();
     } catch (err) {
@@ -159,6 +159,21 @@ export const LearnersPanel: React.FC<LearnersPanelProps> = ({
       await onRefresh();
     } catch (err) {
       setActionErr(err instanceof Error ? err.message : "Bulk import failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleResendInvite(learner: LearnerRecord) {
+    setBusyId(`invite-${learner.id}`);
+    setActionErr(null);
+    setActionMsg(null);
+    try {
+      await apiFetch(`/api/learners/${learner.id}/resend-invite`, { method: "POST" });
+      setActionMsg(`Invitation resent to ${learner.email}.`);
+      await onRefresh();
+    } catch (err) {
+      setActionErr(err instanceof Error ? err.message : "Could not resend the invitation.");
     } finally {
       setBusyId(null);
     }
@@ -537,6 +552,16 @@ export const LearnersPanel: React.FC<LearnersPanelProps> = ({
                       >
                         <RefreshCw size={13} /> Sync
                       </button>
+                      {!l.user_id && (
+                        <button
+                          className="btn btn-soft btn-sm"
+                          disabled={busyId === `invite-${l.id}`}
+                          onClick={() => void handleResendInvite(l)}
+                          title="Resend the IELTS invite email"
+                        >
+                          Resend invite
+                        </button>
+                      )}
                       <button
                         className="btn btn-secondary btn-sm"
                         disabled={busyId === `pull-${l.id}`}

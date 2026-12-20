@@ -4,6 +4,8 @@ import { apiFetch } from "../lib/api";
 
 interface AuthPageProps {
   initialTab: "login" | "register" | "claim";
+  initialEmail?: string;
+  initialCode?: string;
   onSuccess: () => Promise<void>;
   onDemoLogin: (role: "admin" | "learner") => Promise<void>;
   onBackHome: () => void;
@@ -11,6 +13,8 @@ interface AuthPageProps {
 
 export const AuthPage: React.FC<AuthPageProps> = ({
   initialTab,
+  initialEmail = "",
+  initialCode = "",
   onSuccess,
   onDemoLogin,
   onBackHome,
@@ -33,8 +37,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [adminPassword, setAdminPassword] = useState("");
 
   // Learner claim state
-  const [claimEmail, setClaimEmail] = useState("");
-  const [claimCode, setClaimCode] = useState("");
+  const [claimEmail, setClaimEmail] = useState(initialEmail);
+  const [claimCode, setClaimCode] = useState(initialCode);
   const [claimPassword, setClaimPassword] = useState("");
 
   async function handleLogin(e: React.FormEvent) {
@@ -269,9 +273,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         {tab === "claim" && (
           <form className="form-stack" onSubmit={handleClaim}>
             <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--muted)" }}>
-              If your institution has enrolled you, enter the email address they
-              registered along with your <code>LRN-XXXXXX</code> invite code to
-              activate your portal account.
+              If your institution has invited you as a learner or tutor, enter
+              the email address they registered, your invite code, and a password
+              for this IELTS site. TeachMeNow will send a separate email for the
+              lessons password.
             </p>
             <div className="field">
               <label>Registered Email</label>
@@ -284,11 +289,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               />
             </div>
             <div className="field">
-              <label>Learner Invite Code</label>
+              <label>Invite Code</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. LRN-DAVID4"
+                placeholder="e.g. LRN-DAVID4 or TUT-AB12CD"
                 value={claimCode}
                 onChange={(e) => setClaimCode(e.target.value)}
               />
@@ -305,7 +310,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             </div>
             <button className="btn btn-primary" disabled={busy} type="submit">
               <KeyRound size={16} />
-              {busy ? "Activating..." : "Activate Learner Account"}
+              {busy ? "Activating..." : "Activate account"}
             </button>
           </form>
         )}

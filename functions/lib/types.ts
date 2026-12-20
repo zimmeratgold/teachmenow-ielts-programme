@@ -22,6 +22,9 @@ export interface Env {
   SESSION_SECRET?: string;
   SUMMARY_MODEL?: string;
   OPENAI_API_KEY?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM?: string;
+  SITE_URL?: string;
 }
 
 export type UserRole = "institution_admin" | "coordinator" | "learner";

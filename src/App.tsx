@@ -15,7 +15,11 @@ type View = "landing" | "auth" | "portal";
 
 export const App: React.FC = () => {
   const [view, setView] = useState<View>("landing");
-  const [authTab, setAuthTab] = useState<"login" | "register" | "claim">("login");
+  const inviteParams = new URLSearchParams(window.location.search);
+  const inviteEmail = inviteParams.get("email") || "";
+  const inviteCode = inviteParams.get("code") || "";
+  const openedFromInvite = inviteParams.get("invite") === "1" && Boolean(inviteEmail && inviteCode);
+  const [authTab, setAuthTab] = useState<"login" | "register" | "claim">(openedFromInvite ? "claim" : "login");
   const [user, setUser] = useState<UserSession | null>(null);
   const [institution, setInstitution] = useState<InstitutionInfo | null>(null);
   const [courses, setCourses] = useState<ProgrammeCourse[]>([]);
@@ -37,6 +41,7 @@ export const App: React.FC = () => {
       } else {
         setUser(null);
         setInstitution(null);
+        if (openedFromInvite) setView("auth");
       }
     } catch {
       setUser(null);
@@ -151,6 +156,8 @@ export const App: React.FC = () => {
       ) : view === "auth" ? (
         <AuthPage
           initialTab={authTab}
+          initialEmail={inviteEmail}
+          initialCode={inviteCode}
           onSuccess={loadSession}
           onDemoLogin={handleDemoLogin}
           onBackHome={() => setView("landing")}

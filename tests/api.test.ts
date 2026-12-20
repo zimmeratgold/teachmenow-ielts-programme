@@ -223,4 +223,57 @@ describe("TeachMeNow IELTS Programme API end-to-end", () => {
     expect(statusData.counts.outbound).toBeGreaterThanOrEqual(3);
     expect(statusData.counts.inbound).toBe(1);
   });
+
+  it("invites a tutor and lets them activate with the emailed invite code", async () => {
+    const app = createApiApp();
+    const env = createTestEnv();
+
+    const regRes = await app.fetch(
+      new Request("http://localhost/api/auth/register-institution", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institutionName: "Tutor Test Charity",
+          fullName: "Lead Coordinator",
+          email: "lead@tutor-test.example",
+          password: "SecurePassword2026!",
+        }),
+      }),
+      env
+    );
+    expect(regRes.status).toBe(201);
+    const adminCookie = extractCookie(regRes);
+
+    const inviteRes = await app.fetch(
+      new Request("http://localhost/api/tutors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ fullName: "Sam Tutor", email: "sam.tutor@tutor-test.example" }),
+      }),
+      env
+    );
+    expect(inviteRes.status).toBe(201);
+    const inviteData = (await inviteRes.json()) as {
+      tutor: { invite_code: string; invite_email_status: string };
+      inviteEmail: { sent: boolean; skipped?: boolean };
+    };
+    expect(inviteData.tutor.invite_code).toMatch(/^TUT-/);
+    expect(inviteData.inviteEmail.skipped).toBe(true);
+
+    const claimRes = await app.fetch(
+      new Request("http://localhost/api/auth/claim-learner", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "sam.tutor@tutor-test.example",
+          inviteCode: inviteData.tutor.invite_code,
+          password: "TutorPassword2026!",
+        }),
+      }),
+      env
+    );
+    expect(claimRes.status).toBe(201);
+    const claimData = (await claimRes.json()) as { user: { role: string } };
+    expect(claimData.user.role).toBe("coordinator");
+  });
 });

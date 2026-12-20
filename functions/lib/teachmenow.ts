@@ -191,6 +191,25 @@ function liveRequestFor(params: {
     };
   }
 
+  if (eventType === "staff.sync") {
+    const orgId = String(payload.teachmenowOrgId || "");
+    const email = String(payload.email || "").trim();
+    if (!/^\d+$/.test(orgId)) {
+      return {
+        method: "POST",
+        endpoint: "/organisations/{organisation_id}/users",
+        body: null,
+        error: "This charity has no numeric teachmenow organisation id yet.",
+      };
+    }
+    if (!email) return { method: "POST", endpoint: `/organisations/${orgId}/users`, body: null, error: "Staff email is required." };
+    return {
+      method: "POST",
+      endpoint: `/organisations/${orgId}/users`,
+      body: { emails: [email], organisation_role: "TEACHER", class_ids: [] },
+    };
+  }
+
   if (eventType === "enrolment.pull_progress") {
     const userId = String(payload.teachmenowUserId || "");
     if (/^\d+$/.test(userId)) {
@@ -249,7 +268,7 @@ async function finishLiveResponse(args: {
     return { ...responseObj, teachmenowOrgId: String(id), status: "synced" };
   }
 
-  if (eventType === "enrolment.create" || eventType === "enrolment.sync") {
+  if (eventType === "enrolment.create" || eventType === "enrolment.sync" || eventType === "staff.sync") {
     const results = Array.isArray(responseObj.results) ? (responseObj.results as Record<string, unknown>[]) : [];
     const row = results[0];
     const ok = row && ["created", "resent", "skipped"].includes(String(row.status));
@@ -463,6 +482,71 @@ async function ensureIeltsCourseAccess(args: {
   return { classId, courseIds: picked.ids };
 }
 
+async function findOrganisationMemberId(
+  apiKey: string,
+  baseUrl: string,
+  organisationId: string,
+  email: string
+): Promise<number | null> {
+  const management = await teachmenowJson(apiKey, baseUrl, "GET", `/organisations/${organisationId}/management`);
+  const members = Array.isArray(management.data.members)
+    ? (management.data.members as Array<Record<string, unknown>>)
+    : [];
+  const wanted = email.trim().toLowerCase();
+  const member = members.find((item) => String(item.email || "").trim().toLowerCase() === wanted);
+  const userId = Number(member?.id);
+  return Number.isInteger(userId) && userId > 0 ? userId : null;
+}
+
+async function promoteOrganisationAdmin(args: {
+  apiKey: string;
+  baseUrl: string;
+  organisationId: string;
+  email: string;
+}): Promise<{ userId?: number; error?: string }> {
+  const userId = await findOrganisationMemberId(args.apiKey, args.baseUrl, args.organisationId, args.email);
+  if (!userId) return { error: "teachmenow.ai did not list this staff member in the organisation." };
+  const updated = await teachmenowJson(args.apiKey, args.baseUrl, "PUT", `/admin/users/${userId}/organisation`, {
+    organisation_id: Number(args.organisationId),
+    organisation_role: "ADMIN",
+  });
+  if (!updated.ok) {
+    return { error: `Could not make this person an organisation admin (HTTP ${updated.status}).` };
+  }
+  return { userId };
+}
+
+async function syncStaffMember(args: {
+  apiKey: string;
+  baseUrl: string;
+  organisationId: string;
+  email: string;
+  role: "ADMIN" | "TEACHER";
+}): Promise<{ userId?: number; error?: string }> {
+  const invited = await teachmenowJson(args.apiKey, args.baseUrl, "POST", `/organisations/${args.organisationId}/users`, {
+    emails: [args.email],
+    organisation_role: "TEACHER",
+    class_ids: [],
+  });
+  const results = Array.isArray(invited.data.results) ? (invited.data.results as Array<Record<string, unknown>>) : [];
+  const row = results[0];
+  if (!invited.ok || !row || !["created", "resent", "skipped"].includes(String(row.status))) {
+    return { error: `Could not invite ${args.email} to teachmenow.ai.` };
+  }
+  const access = await ensureIeltsCourseAccess({
+    apiKey: args.apiKey,
+    baseUrl: args.baseUrl,
+    organisationId: args.organisationId,
+    learnerEmail: args.email,
+  });
+  if (access.error) return { error: access.error };
+  if (args.role === "ADMIN") {
+    return promoteOrganisationAdmin(args);
+  }
+  const userId = await findOrganisationMemberId(args.apiKey, args.baseUrl, args.organisationId, args.email);
+  return userId ? { userId } : { error: "teachmenow.ai did not list this teacher in the organisation." };
+}
+
 export async function sendToTeachMeNow(params: OutboundCallParams): Promise<OutboundCallResult> {
   const {
     env,
@@ -554,23 +638,54 @@ export async function sendToTeachMeNow(params: OutboundCallParams): Promise<Outb
             errorMessage = responseObj.error;
           } else {
             status = "delivered";
-            if (eventType === "institution.sync" || eventType === "enrolment.create" || eventType === "enrolment.sync") {
+            if (
+              eventType === "institution.sync" ||
+              eventType === "enrolment.create" ||
+              eventType === "enrolment.sync" ||
+              eventType === "staff.sync"
+            ) {
               const organisationId = String(
                 responseObj.teachmenowOrgId || payload.teachmenowOrgId || ""
               );
+              const memberEmail =
+                eventType === "enrolment.create" || eventType === "enrolment.sync" || eventType === "staff.sync"
+                  ? String(payload.email || "")
+                  : undefined;
               const access = await ensureIeltsCourseAccess({
                 apiKey: env.TEACHMENOW_API_KEY,
                 baseUrl,
                 organisationId,
-                learnerEmail:
-                  eventType === "enrolment.create" || eventType === "enrolment.sync"
-                    ? String(payload.email || "")
-                    : undefined,
+                learnerEmail: memberEmail,
               });
               responseObj = { ...responseObj, courseAccess: access };
               if (access.error) {
                 status = "failed";
                 errorMessage = access.error;
+              } else if (eventType === "institution.sync" && payload.contactEmail) {
+                const staff = await syncStaffMember({
+                  apiKey: env.TEACHMENOW_API_KEY,
+                  baseUrl,
+                  organisationId,
+                  email: String(payload.contactEmail),
+                  role: "ADMIN",
+                });
+                responseObj = { ...responseObj, staffAccess: staff };
+                if (staff.error) {
+                  status = "failed";
+                  errorMessage = staff.error;
+                }
+              } else if (eventType === "staff.sync" && payload.teachmenowRole === "ADMIN") {
+                const staff = await promoteOrganisationAdmin({
+                  apiKey: env.TEACHMENOW_API_KEY,
+                  baseUrl,
+                  organisationId,
+                  email: String(payload.email || ""),
+                });
+                responseObj = { ...responseObj, staffAccess: staff };
+                if (staff.error) {
+                  status = "failed";
+                  errorMessage = staff.error;
+                }
               }
             }
           }
